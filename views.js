@@ -16,14 +16,17 @@ const SWITCH = {
 SWITCH.D = SWITCH.M;
 const SCREW_INK = { COM: '#2b2a2c', T1: '#d9b04a', T2: '#d9b04a', GRN: '#3f9e5b', A1: '#2b2a2c', A2: '#2b2a2c', B1: '#d9b04a', B2: '#d9b04a' };
 const SCREW_NAME = { COM: 'black common screw', T1: 'brass traveler screw', T2: 'brass traveler screw', GRN: 'green ground screw', A1: 'dark traveler screw', A2: 'dark traveler screw', B1: 'brass traveler screw', B2: 'brass traveler screw' };
+// Printed on the switch body, so a wire on the screw never hides what it is.
+const SCREW_MARK = { COM: ['COM'], T1: ['TRAV'], T2: ['TRAV'], GRN: ['GND'], A1: ['PAIR', '1'], A2: ['PAIR', '1'], B1: ['PAIR', '2'], B2: ['PAIR', '2'] };
 
 function switchArt(box, pos = 'down') {
   const screws = Object.entries(SWITCH[box]).map(([k, [x, y]]) =>
-    `<rect x="${x < 0 ? x : x - 32}" y="${y - 11}" width="32" height="22" fill="${k === 'GRN' ? '#8f959d' : '#b99a4c'}"/>
+    `<rect x="${x < 0 ? x - 23 : x - 32}" y="${y - 23}" width="55" height="46" rx="4" fill="${SCREW_INK[k]}" stroke="#0b1a28" stroke-width="2"/>
      <circle cx="${x}" cy="${y}" r="17" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/><path d="M${x - 9} ${y + 6}L${x + 9} ${y - 6}" stroke="${SCREW_INK[k] === '#2b2a2c' ? '#8b8f96' : '#23252a'}" stroke-width="4"/>`).join('');
   return `<rect x="-34" y="-180" width="68" height="360" rx="8" fill="#a7adb5" stroke="#4c5057" stroke-width="2"/>
     <circle cx="0" cy="-160" r="7" fill="#4c5057"/><circle cx="0" cy="160" r="7" fill="#4c5057"/>
     ${screws}<rect x="-62" y="-130" width="124" height="260" rx="8" fill="#ece7d8" stroke="#8e8a7c" stroke-width="2"/>
+    <g font-weight="700">${Object.entries(SWITCH[box]).map(([k, [x, y]]) => SCREW_MARK[k].map((line, i, all) => text(x < 0 ? -42 : 42, y + 5 + (i - (all.length - 1) / 2) * 15, line, 14, '#2b2a2c')).join('')).join('')}</g>
     <rect x="-22" y="-52" width="44" height="104" rx="5" fill="#cfc9b8" stroke="#8e8a7c" stroke-width="2"/>
     <rect x="-14" y="${pos === 'up' ? -62 : -2}" width="28" height="64" rx="6" fill="#fffdf4" stroke="#6d6a5f" stroke-width="2"/>`;
 }
@@ -251,7 +254,7 @@ function boxView(box) {
     const cable = (c, top) => `<rect x="${cableX(s, box, c) - 22}" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${SHEATH[typeOf(c)]}" stroke="#23252a" stroke-width="2"/>${text(cableX(s, box, c) + 36, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
     const cables = [...new Set(s.ends[box].map((e) => Engine.WIRES[Engine.wireOf(e)].cable))].filter((c) => c !== 'P');
     const fourWay = !!SWITCH[box].A1;
-    const legend = (fourWay ? [['A1', 'One pair'], ['B1', 'Other pair'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
+    const legend = (fourWay ? [['A1', 'Pair 1'], ['B1', 'Pair 2'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<rect x="668" y="${198 + i * 85}" width="44" height="44" rx="4" fill="${SCREW_INK[k]}" stroke="#0b1a28" stroke-width="2"/><circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 262 + i * 85, name, 18)}`).join('');
     const side = s.placed[box] ? `${text(690, 180, 'SCREWS', 18, '#a9adb5')}${legend}`
       : `<g transform="translate(690 330) scale(.62)">${switchArt(box)}</g>${text(690, 178, 'Drag me into', 17, '#fff')}${text(690, 198, 'the box', 17, '#fff')}${hot('rect', 'data-sw="1"', 'sw', `Pick up the ${fourWay ? 4 : 3}-way switch`, 'x="630" y="160" width="125" height="300"')}${ui.target === 'tray' ? '<rect class="pulse" x="628" y="158" width="126" height="302" rx="8"/>' : ''}`;
     const targets = ui.pulseTerms.map((k) => { const [x, y] = termPos(s, box, k); return isNut(k) ? `<rect class="pulse" x="${x - 34}" y="${y - 45}" width="68" height="90" rx="10"/>` : `<circle class="pulse" cx="${x}" cy="${y}" r="26"/>`; }).join('');
