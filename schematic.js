@@ -10,11 +10,22 @@ const PLAN_NOTE = {
   floor: " The whites in both 14-4 cables have black tape because they're travelers, not neutrals.",
 };
 
-function schematic(st) {
+// tanks: how full each box is, as need / size, or null to leave the boxes empty.
+function schematic(st, tanks = null) {
   const ink = '#17324d', brass = '#d9b04a', dark = '#33363c';
   const label = (x, y, str, size = 18, anchor = 'start', extra = '') => text(x, y, str, size, ink, anchor).replace('<text', `<text ${extra}`);
   const bold = (x, y, str, anchor = 'middle', size = 18) => label(x, y, str, size, anchor, 'font-weight="700"');
-  const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#eef4fa" stroke="${ink}" stroke-width="2.5"/>`;
+  const water = (full, x, y, w, h) => {
+    const over = full > 1;
+    const step = w / 8, level = over ? y - 6 : y + h * (1 - full * 0.97);
+    const waves = Array.from({ length: 4 }, () => `q${step / 2} -8 ${step} 0t${step} 0`).join('');
+    const drops = over ? [[x - 7, y + 14, 5], [x - 9, y + 38, 3.5], [x + w + 7, y + 22, 5], [x + w + 9, y + 46, 3.5]].map(([a, b, r]) => `<circle cx="${a}" cy="${b}" r="${r}" fill="#e8604c"/>`).join('') : '';
+    return `<path class="water" d="M${x} ${level}${waves}V${y + h - 8}a8 8 0 0 1 -8 8H${x + 8}a8 8 0 0 1 -8 -8Z" fill="${over ? '#f0998b' : '#8fc7f2'}"/>${drops}`;
+  };
+  const box = (id, x, y, w, h) => {
+    const edge = (fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${ink}" stroke-width="2.5"/>`;
+    return edge('#eef4fa') + (tanks ? water(tanks[id], x, y, w, h) + edge('none') : '');
+  };
   const cable = (type, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${SHEATH[type]}" stroke="${ink}" stroke-dasharray="7 5"/>`;
   const nut = (x, y, fill = '#e8842a', edge = '#8a4a10') => `<circle cx="${x}" cy="${y}" r="9" fill="${fill}" stroke="${edge}" stroke-width="2"/>`;
   const neutral = (x, y) => nut(x, y, '#e6e2d4', ink);
@@ -30,7 +41,7 @@ function schematic(st) {
     3: {
       at: { B: { COM: [165, 490], T1: [130, 430], T2: [200, 430] }, T: top },
       wires: { 'F.n@0': 'M60 650V75H545V152H528', 'F.h@0': 'M85 650V535H165V490', 'R.h@0': 'M130 430V195', 'R.r@0': 'M200 430V195' },
-      under: box(35, 335, 285, 250) + cable('14-3', 45, 238, 170, 84),
+      under: box('B', 35, 335, 285, 250) + cable('14-3', 45, 238, 170, 84),
       over: neutral(60, 380)
         + label(226, 274, '14-3 up the stairs') + label(226, 296, 'Black and red are the travelers')
         + bold(310, 357, 'BOTTOM BOX', 'end') + label(180, 502, 'common') + label(214, 436, 'travelers') + label(134, 472, '3-way', 16, 'end')
@@ -45,7 +56,7 @@ function schematic(st) {
         'R.h@0': 'M195 515H490V490', 'R.r@0': 'M195 555H555V490',
         'U.h@0': 'M490 430V290H130V195', 'U.r@0': 'M555 430V270H200V195',
       },
-      under: box(35, 335, 285, 250) + box(425, 335, 160, 295) + cable('14-3', 333, 435, 80, 136) + cable('14-3', 240, 234, 170, 88),
+      under: box('B', 35, 335, 285, 250) + box('M', 425, 335, 160, 295) + cable('14-3', 333, 435, 80, 136) + cable('14-3', 240, 234, 170, 88),
       over: neutral(60, 460) + neutral(445, 460)
         + bold(178, 390, 'BOTTOM BOX') + bold(505, 620, 'CHAIR BOX') + bold(373, 494, '14-3', 'middle', 20) + bold(325, 254, '14-3')
         + label(100, 568, 'common') + label(150, 508, '3-way', 16, 'middle') + label(523, 541, '4-way', 16, 'middle'),
@@ -59,7 +70,7 @@ function schematic(st) {
         'X.h@0': 'M195 515H490V490', 'X.w@0': 'M195 555H555V490', 'X.r@0': 'M490 430V405H130', 'X.b@0': 'M555 430V375H200',
         'R.h@0': 'M130 405V195', 'R.r@0': 'M200 375V195',
       },
-      under: box(35, 335, 285, 250) + box(425, 335, 160, 272) + cable('14-3', 45, 238, 170, 84) + cable('14-4', 333, 358, 80, 214),
+      under: box('B', 35, 335, 285, 250) + box('M', 425, 335, 160, 272) + cable('14-3', 45, 238, 170, 84) + cable('14-4', 333, 358, 80, 214),
       over: '<path d="M222 555h16M532 555h16" stroke="#17181a" stroke-width="7"/>' + nut(130, 405) + nut(200, 375) + neutral(60, 460)
         + label(226, 274, '14-3 up the stairs') + label(226, 296, 'Already there. Not cut.')
         + bold(212, 445, 'BOTTOM BOX') + bold(435, 361, 'CHAIR BOX', 'start') + label(216, 398, 'wire nuts', 16)
@@ -80,7 +91,7 @@ function schematic(st) {
         'Y.h@0': 'M530 515H575V740', 'Y.w@0': 'M530 555V740', 'Y.r@0': 'M620 405V826H575V800', 'Y.b@0': 'M660 375V850H530V800',
         'R.h@0': 'M130 405V195', 'R.r@0': 'M200 375V195',
       },
-      under: box(35, 335, 285, 250) + box(425, 335, 260, 260) + box(425, 676, 260, 190)
+      under: box('B', 35, 335, 285, 250) + box('M', 425, 335, 260, 260) + box('D', 425, 676, 260, 190)
         + cable('14-3', 45, 238, 170, 84) + cable('14-4', 333, 358, 80, 214) + cable('14-4', 512, 606, 166, 58),
       over: '<path d="M222 555h16M430 555h16M530 572v16M530 700v16" stroke="#17181a" stroke-width="7"/>'
         + nut(130, 405) + nut(200, 375) + nut(620, 405) + nut(660, 375) + neutral(60, 460)
@@ -112,7 +123,7 @@ function schematic(st) {
     }).join('');
   const on = Engine.lit(st);
   return `<rect width="${planSize(st.lesson)[0]}" height="${planSize(st.lesson)[1]}" rx="6" fill="#c3d3e3"/>
-    ${box(35, 45, 285, 180)}${L.under}${cable('14-2', 345, 60, 80, 66)}${cable('14-2', 45, 596, 55, 44)}
+    ${box('T', 35, 45, 285, 180)}${L.under}${cable('14-2', 345, 60, 80, 66)}${cable('14-2', 45, 596, 55, 44)}
     ${lines.filter((l) => l.live).map((l) => `<path d="${l.d}" fill="none" stroke="#ffcf0a" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
     ${lines.map((l) => `<path d="${l.d}" fill="none" stroke="${ink}" stroke-width="6.5" stroke-linejoin="round"/><path d="${l.d}" fill="none" stroke="${l.color}" stroke-width="4.5" stroke-linejoin="round"/>`).join('')}
     ${neutral(60, 100)}${L.over}${screws}

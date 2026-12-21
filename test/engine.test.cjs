@@ -350,3 +350,12 @@ test('floor: from any mess, failures are explained and the guide always gets the
     assert.deepEqual(E.review(s), []);
   }
 });
+
+test('box fill counts wires, grounds, switch and clamps, but not pigtails', () => {
+  const need = (lesson, clamps) => { const s = E.newGame(lesson); return s.boxes.map((b) => E.boxFill(s, b, clamps).need); };
+  assert.deepEqual(need('3'), [16, 16]);
+  assert.deepEqual(need('4'), [16, 18, 16]);
+  assert.deepEqual(need('loop'), [24, 14, 16]);
+  assert.deepEqual(need('floor'), [24, 22, 14, 16]);
+  assert.deepEqual(need('floor', true), [26, 24, 16, 18]);
+});

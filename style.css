@@ -64,6 +64,21 @@ dialog button { margin: 0 8px 8px 0; }
 #schematic .tap { fill: rgba(47, 127, 196, .13); cursor: pointer; }
 #schematic .tap:hover { fill: rgba(47, 127, 196, .25); }
 #schematic .hit:hover { fill: rgba(255, 255, 255, .2); }
+#schematic .top + .top { margin: 6px 0; }
+#schematic .top p { flex: 1; }
+#fill { flex: none; margin-left: 10px !important; }
+#schematic.filling { max-width: 980px; }
+#schematic.filling #planBody { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+#tanks section { padding: 8px 0 10px; border-top: 1px solid #3a3d44; }
+#tanks section:first-child { border-top: 0; padding-top: 0; }
+#tanks h3 { margin: 0; display: flex; justify-content: space-between; font-size: 18px; }
+#tanks .fits { color: #8fc7f2; }
+#tanks .over { color: var(--bad); }
+#tanks p { color: var(--dim); font-size: 15px; }
+#tanks select { font: inherit; width: 100%; min-height: 40px; padding: 4px 8px; color: var(--text); background: var(--steel); border: 1px solid var(--line); border-radius: 4px; }
+#tanks label.clamps { display: flex; gap: 8px; align-items: center; min-height: 40px; border-top: 1px solid #3a3d44; padding-top: 8px; }
+#tanks input { width: 20px; height: 20px; accent-color: var(--yellow); }
+@media (max-width: 900px) { #schematic.filling #planBody { grid-template-columns: minmax(0, 1fr); } }
 #schematic svg text { pointer-events: none; }
 body.zapped { animation: zapped .5s; }
 body.spark #frame { animation: spark .35s; }

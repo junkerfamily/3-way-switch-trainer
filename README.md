@@ -14,7 +14,7 @@ When you publish a change, raise the `?v=` number in `index.html` so browsers do
 
 - `engine.js`: the electrical simulation and the lesson's right answers, no DOM.
 - `views.js`: the SVG drawings. The panel comes from Dead Circuit (TheElectrician).
-- `schematic.js`: the pop-up schematic for each lesson.
+- `schematic.js`: the pop-up schematic for each lesson, with its box-fill view.
 - `main.js`: input, the step-by-step guide and the results.
 
 ```bash

@@ -250,9 +250,9 @@ function showDone() {
     <ul>${s.lesson === 'floor' ? `<li>Every extra switch is another 4-way in the travelers. This one repeated the one-cable trick, starting from the chair box.</li>
     <li><b>Use parts made for floors.</b> A normal wall switch and cover aren't made to be stepped on, spilled on or mopped. The switch, box and cover all need a floor rating, and a 4-way version may be hard to find.</li>
     <li><b>Is the floor concrete?</b> Ordinary indoor cable can't be buried in a slab. You'd typically need conduit with wire rated for wet locations.</li>
-    <li><b>Check the box size.</b> With 14-gauge wire, the chair box now needs about 22 cubic inches, or 24 with internal clamps.</li>
+    <li><b>Check the box size.</b> With 14-gauge wire, the chair box now needs about 22 cubic inches, or 24 with internal clamps. Try <b>Box fill</b> in the schematic.</li>
     <li><b>Is there an easier way?</b> A smart switch with a wireless button or foot pedal needs no floor box at all.</li>` : s.lesson === 'loop' ? `<li>The cable between the two 3-ways was never cut. The travelers just take a detour to the chair and back.</li>
-    <li><b>Check the box size.</b> With 14-gauge wire, the bottom box now needs about 24 cubic inches, or 26 with internal clamps. Many single boxes are smaller, so you may need a deeper or two-gang box.</li>
+    <li><b>Check the box size.</b> With 14-gauge wire, the bottom box now needs about 24 cubic inches, or 26 with internal clamps. Many single boxes are smaller, so you may need a two-gang box. Try <b>Box fill</b> in the schematic.</li>
     <li><b>Re-mark the white.</b> It is a traveler here, so tape it at both ends and use it on the way out.</li>
     <li><b>Ask about a neutral at the chair.</b> This cable has no wire left for one. Newer codes often want one at a light switch, with exceptions. Your inspector can tell you.</li>` : s.four ? `<li>A 4-way always goes between two 3-ways, in the travelers. Want a fourth switch? Add another 4-way in the same run.</li>
     <li>Each cable\'s black and red stay together on one pair of screws. Which cable gets which pair doesn\'t matter.</li>
@@ -367,11 +367,32 @@ $('demo').onclick = toggleDemo;
 
 // The schematic flips its own finished copy of the job, never the player's.
 let sketch = null;
+// Box fill turns each box into a tank, so an overfull one spills.
+const BOX_SIZES = [[18, 'one-gang'], [22.5, 'deep one-gang'], [34, 'two-gang']];
+let filling = false, clamps = false, sizes;
 const planSvg = $('schematic').querySelector('svg');
 function drawPlan() {
   const focus = document.activeElement?.dataset?.key;
   planSvg.setAttribute('viewBox', `0 0 ${planSize(sketch.lesson).join(' ')}`);
-  planSvg.innerHTML = schematic(sketch);
+  const fills = Object.fromEntries(sketch.boxes.map((b) => [b, E.boxFill(sketch, b, clamps)]));
+  planSvg.innerHTML = schematic(sketch, filling ? Object.fromEntries(sketch.boxes.map((b) => [b, fills[b].need / sizes[b]])) : null);
+  $('schematic').classList.toggle('filling', filling);
+  $('fill').classList.toggle('on', filling);
+  $('fill').setAttribute('aria-pressed', filling);
+  $('tanks').hidden = !filling;
+  $('planNote').hidden = filling;
+  $('planIntro').innerHTML = filling ? 'Each box is a tank. More wires, more water. <b>Red and spilling</b> means the box is too small.'
+    : "Press <b>Flip</b> on any switch and watch the power move. This won't change your own wiring.";
+  if (!filling) return;
+  const id = document.activeElement?.id;
+  $('tanks').innerHTML = sketch.boxes.map((b) => {
+    const f = fills[b], ok = f.need <= sizes[b], name = E.BOX_NAME[b];
+    return `<section><h3>${name[0].toUpperCase()}${name.slice(1)} box <span class="${ok ? 'fits' : 'over'}">${ok ? 'Fits' : 'Too full'}: ${f.need} of ${sizes[b]} cu in</span></h3>
+      <p>${f.wires} wires + 1 for the grounds + 2 for the switch${clamps ? ' + 1 for clamps' : ''} = ${f.count} × 2 cu in</p>
+      <select id="size${b}" data-size="${b}" aria-label="Size of the ${name} box">${BOX_SIZES.map(([v, label]) => `<option value="${v}"${v === sizes[b] ? ' selected' : ''}>${v} cu in, ${label}</option>`).join('')}</select></section>`;
+  }).join('') + `<label class="clamps"><input type="checkbox" id="clamps"${clamps ? ' checked' : ''}> The boxes have clamps inside</label>
+    <p>This is for 14-gauge wire. Wire nuts and the short bare pigtails don't count. These sizes are examples: go by the number stamped in your box, and your local code.</p>`;
+  if (id) $(id)?.focus({ preventScroll: true });
   planSvg.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
 }
 function flipPlan(ev) {
@@ -383,11 +404,21 @@ function flipPlan(ev) {
   drawPlan();
 }
 $('plan').onclick = () => {
-  if (sketch?.lesson !== s.lesson) sketch = E.solved(s.lesson);
+  if (sketch?.lesson !== s.lesson) {
+    sketch = E.solved(s.lesson);
+    sizes = { B: 18, M: 18, D: 18, T: 18 };
+  }
+  filling = false;
   $('schematicTitle').textContent = PLAN_NAME[s.lesson];
   $('schematicNote').textContent = PLAN_NOTE[s.lesson];
   drawPlan();
   $('schematic').showModal();
+};
+$('fill').onclick = () => { filling = !filling; drawPlan(); };
+$('tanks').onchange = (ev) => {
+  if (ev.target.id === 'clamps') clamps = ev.target.checked;
+  else sizes[ev.target.dataset.size] = +ev.target.value;
+  drawPlan();
 };
 $('planClose').onclick = () => $('schematic').close();
 $('schematic').onclick = (ev) => { if (ev.target === $('schematic')) $('schematic').close(); };

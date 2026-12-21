@@ -438,8 +438,17 @@ function solved(lesson) {
   return s;
 }
 
+// Box fill for 14-gauge wire, 2 cubic inches a count: every wire that enters the box, one
+// for all the grounds (up to four), two for the switch, one for any internal clamps.
+// Pigtails start and end inside the box, so they are free.
+function boxFill(s, box, clamps = false) {
+  const wires = s.ends[box].filter((e) => WIRES[wireOf(e)].color !== 'bare').length;
+  const count = wires + 1 + 2 + (clamps ? 1 : 0);
+  return { wires, count, need: count * 2 };
+}
+
 return {
-  solved, WIRES, SCREWS, nutsOf, colorOf, BOX_NAME, plan, combos, comboKey, allPlaced, allTested, boxOf, wireOf, newGame, nets, powered, isHot, lit, shorted, works, termOk, attached, nextMove, review,
+  boxFill, solved, WIRES, SCREWS, nutsOf, colorOf, BOX_NAME, plan, combos, comboKey, allPlaced, allTested, boxOf, wireOf, newGame, nets, powered, isHot, lit, shorted, works, termOk, attached, nextMove, review,
   flipBreaker, flipMain, flipSwitch, testWire, grabSwitch, placeSwitch, grab, drop, attach,
 };
 })();
