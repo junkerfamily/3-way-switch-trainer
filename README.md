@@ -8,6 +8,8 @@ The second lesson (`#4way` opens it directly) starts from that finished job and 
 
 The third lesson (`#one-cable`) does the same job without touching the 14-3 run: one 14-4 cable from the bottom box takes the travelers out to the 4-way and back.
 
+The fourth lesson (`#floor`) adds a second 4-way in the floor, fed the same way by a 14-4 from the chair box.
+
 When you publish a change, raise the `?v=` number in `index.html` so browsers don't mix old and new files.
 
 - `engine.js`: the electrical simulation and the lesson's right answers, no DOM.

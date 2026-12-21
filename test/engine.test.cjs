@@ -277,11 +277,76 @@ test('one cable: from any mess, failures are explained and the guide always gets
 });
 
 test('Just-Do-It gives a finished, working job with the light on in every lesson', () => {
-  for (const lesson of ['3', '4', 'loop']) {
+  for (const lesson of ['3', '4', 'loop', 'floor']) {
     const s = E.solved(lesson);
     assert(E.works(s));
     assert.deepEqual(E.review(s), []);
     assert(E.lit(s));
     assert.equal(s.zaps + s.trips, 0);
+  }
+});
+
+// ---------- the floor switch lesson ----------
+
+function safeFloor() {
+  const s = E.newGame('floor');
+  E.flipBreaker(s, 2);
+  E.testWire(s, 'F.h@1');
+  E.placeSwitch(s, 'D');
+  return s;
+}
+
+test('floor: three switches work before you start, and all four work after', () => {
+  const s = E.newGame('floor');
+  for (const b of ['B', 'M', 'T']) {
+    const before = E.lit(s);
+    E.flipSwitch(s, b);
+    assert.notEqual(E.lit(s), before);
+  }
+  E.flipBreaker(s, 2); E.testWire(s, 'F.h@1'); E.placeSwitch(s, 'D');
+  const others = JSON.stringify(Object.entries(s.at).filter(([, t]) => t && 'BT'.includes(t[0])));
+  follow(s);
+  assert(E.works(s));
+  assert.equal(JSON.stringify(Object.entries(s.at).filter(([, t]) => t && 'BT'.includes(t[0]))), others); // those boxes stay shut
+  E.flipBreaker(s, 2);
+  for (const b of ['B', 'M', 'B', 'D', 'B', 'M', 'B', 'T', 'B', 'M', 'B', 'D', 'B', 'M', 'B']) {
+    const before = E.lit(s);
+    E.flipSwitch(s, b);
+    assert.notEqual(E.lit(s), before);
+  }
+  assert.equal(Object.keys(s.tests).length, 16);
+  assert(E.allTested(s));
+});
+
+test('floor: putting the floor switch ahead of the chair switch is right too, but mixed pairs are not', () => {
+  const wire = (list) => {
+    const s = safeFloor();
+    for (const e of ['X.h@1', 'X.w@1', 'X.r@1', 'X.b@1']) { E.grab(s, e); E.drop(s); }
+    for (const [e, k] of list) put(s, e, k);
+    return s;
+  };
+  const rest = [['Y.g@0', 'GN'], ['Y.g@1', 'GN'], ['P.D@1', 'GRN'], ['Y.h@1', 'A1'], ['Y.w@1', 'A2'], ['Y.r@1', 'B1'], ['Y.b@1', 'B2']];
+  let s = wire([['X.h@1', 'S1'], ['X.w@1', 'S2'], ['Y.h@0', 'S2'], ['Y.w@0', 'S1'], ['X.r@1', 'B1'], ['X.b@1', 'B2'], ['Y.r@0', 'A1'], ['Y.b@0', 'A2'], ...rest]);
+  assert(E.works(s));
+  assert.deepEqual(E.review(s), []);
+  s = wire([['X.h@1', 'A1'], ['X.w@1', 'B1'], ['X.r@1', 'S1'], ['X.b@1', 'S2'], ['Y.h@0', 'A2'], ['Y.w@0', 'B2'], ['Y.r@0', 'S1'], ['Y.b@0', 'S2'], ...rest]);
+  assert(!E.works(s));
+  assert(E.review(s).length > 0);
+});
+
+test('floor: from any mess, failures are explained and the guide always gets there', () => {
+  for (let i = 0; i < 400; i++) {
+    const s = safeFloor();
+    if (i % 2) follow(s);
+    for (let k = 0; k < 1 + (i % 8); k++) {
+      const box = s.boxes[Math.floor(Math.random() * 4)];
+      const kinds = [...E.SCREWS[box], ...E.nutsOf(s, box)];
+      put(s, s.ends[box][Math.floor(Math.random() * s.ends[box].length)], kinds[Math.floor(Math.random() * kinds.length)]);
+    }
+    if (!E.review(s).length) assert(E.works(s));
+    if (!E.works(s)) assert(E.review(s).length > 0);
+    follow(s);
+    assert(E.works(s));
+    assert.deepEqual(E.review(s), []);
   }
 });

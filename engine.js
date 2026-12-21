@@ -9,6 +9,8 @@
 //
 // The one-cable lesson leaves the 14-3 run alone. The travelers detour through a 14-4:
 //   B: bottom box --R (14-3)--> T: top box, and B --X (14-4)--> M: box by the chair
+//
+// The floor lesson does the same again from the chair: M --Y (14-4)--> D: box in the floor
 
 const Engine = (() => {
 const WIRES = {
@@ -17,8 +19,9 @@ const WIRES = {
   'U.h': { color: 'black', cable: 'U' }, 'U.r': { color: 'red', cable: 'U' }, 'U.n': { color: 'white', cable: 'U' }, 'U.g': { color: 'bare', cable: 'U' },
   // The 14-4. Its white carries a traveler, so it is re-marked with tape.
   'X.h': { color: 'black', cable: 'X' }, 'X.r': { color: 'red', cable: 'X' }, 'X.b': { color: 'blue', cable: 'X' }, 'X.w': { color: 'white', cable: 'X', taped: true }, 'X.g': { color: 'bare', cable: 'X' },
+  'Y.h': { color: 'black', cable: 'Y' }, 'Y.r': { color: 'red', cable: 'Y' }, 'Y.b': { color: 'blue', cable: 'Y' }, 'Y.w': { color: 'white', cable: 'Y', taped: true }, 'Y.g': { color: 'bare', cable: 'Y' },
   'L.h': { color: 'black', cable: 'L' }, 'L.n': { color: 'white', cable: 'L' }, 'L.g': { color: 'bare', cable: 'L' },
-  'P.B': { color: 'bare', cable: 'P' }, 'P.T': { color: 'bare', cable: 'P' }, 'P.M': { color: 'bare', cable: 'P' },
+  'P.B': { color: 'bare', cable: 'P' }, 'P.T': { color: 'bare', cable: 'P' }, 'P.M': { color: 'bare', cable: 'P' }, 'P.D': { color: 'bare', cable: 'P' },
 };
 // The wire ends the player can move, by box. Everything else is already connected.
 const ENDS3 = {
@@ -35,10 +38,16 @@ const ENDS1 = {
   M: ['X.h@1', 'X.r@1', 'X.b@1', 'X.w@1', 'X.g@1', 'P.M@1'],
   T: ENDS3.T,
 };
+const ENDS_FLOOR = {
+  B: ENDS1.B,
+  M: [...ENDS1.M, 'Y.h@0', 'Y.r@0', 'Y.b@0', 'Y.w@0', 'Y.g@0'],
+  D: ['Y.h@1', 'Y.r@1', 'Y.b@1', 'Y.w@1', 'Y.g@1', 'P.D@1'],
+  T: ENDS1.T,
+};
 // A 4-way has two pairs of traveler screws: dark (A) and brass (B).
-const SCREWS = { B: ['COM', 'T1', 'T2', 'GRN'], T: ['COM', 'T1', 'T2', 'GRN'], M: ['A1', 'A2', 'B1', 'B2', 'GRN'] };
-const nutsOf = (s, box) => (s.lesson !== 'loop' ? ['NN', 'GN'] : { B: ['NN', 'GN', 'S1', 'S2'], M: ['GN'], T: ['NN', 'GN'] }[box]);
-const BOX_NAME = { B: 'bottom', M: 'chair', T: 'top' };
+const SCREWS = { B: ['COM', 'T1', 'T2', 'GRN'], T: ['COM', 'T1', 'T2', 'GRN'], M: ['A1', 'A2', 'B1', 'B2', 'GRN'], D: ['A1', 'A2', 'B1', 'B2', 'GRN'] };
+const nutsOf = (s, box) => (!s.loop ? ['NN', 'GN'] : { B: ['NN', 'GN', 'S1', 'S2'], M: s.lesson === 'floor' ? ['GN', 'S1', 'S2'] : ['GN'], D: ['GN'], T: ['NN', 'GN'] }[box]);
+const BOX_NAME = { B: 'bottom', M: 'chair', D: 'floor', T: 'top' };
 const boxOf = (s, end) => s.boxes.find((b) => s.ends[b].includes(end));
 const wireOf = (end) => end.split('@')[0];
 const colorOf = (end) => { const w = WIRES[wireOf(end)]; return w.taped ? 'taped white' : w.color; };
@@ -78,55 +87,103 @@ const PLAN = {
   ],
 };
 
-// Every right way to wire the one-cable lesson, as exact terminals. The taped white
+// Every right way to wire the one-cable lessons, as exact terminals. The taped white
 // always goes out, with any other color. The other two come back.
-const LOOP = (() => {
-  const both = [0, 1];
+const both = [0, 1];
+const S = ['S1', 'S2'], T = ['T1', 'T2'], COLORS = ['h', 'r', 'b'];
+const PAIR = { A: 'dark', B: 'brass' };
+const cap = (str) => str[0].toUpperCase() + str.slice(1);
+const nameOf = (w) => cap(WIRES[w].color);
+
+function bottomPlans(o) {
+  const out = `X.${o}`, back = COLORS.filter((c) => c !== o).map((c) => `X.${c}`);
   const list = [];
-  for (const out of ['X.h', 'X.r', 'X.b']) {
-    const back = ['X.h', 'X.r', 'X.b'].filter((w) => w !== out);
-    const B = [], M = [];
-    for (const i of both) for (const j of both) for (const k of both) {
-      const name = (w) => WIRES[w].color;
-      const S = ['S1', 'S2'], T = ['T1', 'T2'];
-      B.push([
-        ...PLAN.B.filter(([, want]) => want !== 'TRV'),
-        ['R.h@0', S[j], 'Black going upstairs comes off its brass screw and into an orange wire nut. It used to connect straight to this switch. Now it waits for a wire coming back from the chair.'],
-        ['R.r@0', S[1 - j], 'Red going upstairs comes off its brass screw and into the other orange wire nut.'],
-        ['X.g@0', 'GN', 'Bare copper from the new 14-4 joins the other grounds.'],
-        [`${out}@0`, T[i], `${name(out)[0].toUpperCase()}${name(out).slice(1)} from the 14-4 goes on a brass screw. It carries a traveler out to the chair.`],
-        ['X.w@0', T[1 - i], 'The white with black tape goes on the other brass screw. It is a traveler here, not a neutral, so it is re-marked. Keep it on the way out, never on the way back.'],
-        [`${back[k]}@0`, S[j], `${name(back[k])[0].toUpperCase()}${name(back[k]).slice(1)} from the 14-4 comes back from the chair. Join it to the black going upstairs.`],
-        [`${back[1 - k]}@0`, S[1 - j], `${name(back[1 - k])[0].toUpperCase()}${name(back[1 - k]).slice(1)} from the 14-4 also comes back. Join it to the red going upstairs.`],
-      ]);
-      const [O, K] = i ? ['B', 'A'] : ['A', 'B'];
-      const ink = { A: 'dark', B: 'brass' };
-      M.push([
-        ['X.g@1', 'GN', 'Bare copper from the 14-4 goes in the ground wire nut.'],
-        ['P.M@1', 'GRN', 'The bare pigtail goes on the green screw.'],
-        [`${out}@1`, O + (1 + j), `${name(out)[0].toUpperCase()}${name(out).slice(1)} brings a traveler out from the bottom switch. It goes on a ${ink[O]} screw.`],
-        ['X.w@1', O + (2 - j), `The taped white is the other wire coming out. It goes on the other ${ink[O]} screw, so the two stay together.`],
-        [`${back[0]}@1`, K + (1 + k), `${name(back[0])[0].toUpperCase()}${name(back[0]).slice(1)} carries a traveler back. It goes on a ${ink[K]} screw.`],
-        [`${back[1]}@1`, K + (2 - k), `${name(back[1])[0].toUpperCase()}${name(back[1]).slice(1)} is the other way back. It goes on the other ${ink[K]} screw.`],
-      ]);
-    }
-    list.push({ B, M });
+  for (const i of both) for (const j of both) for (const k of both) list.push([
+    ...PLAN.B.filter(([, want]) => want !== 'TRV'),
+    ['R.h@0', S[j], 'Black going upstairs comes off its brass screw and into an orange wire nut. It used to connect straight to this switch. Now it waits for a wire coming back from the chair.'],
+    ['R.r@0', S[1 - j], 'Red going upstairs comes off its brass screw and into the other orange wire nut.'],
+    ['X.g@0', 'GN', 'Bare copper from the new 14-4 joins the other grounds.'],
+    [`${out}@0`, T[i], `${nameOf(out)} from the 14-4 goes on a brass screw. It carries a traveler out to the chair.`],
+    ['X.w@0', T[1 - i], 'The white with black tape goes on the other brass screw. It is a traveler here, not a neutral, so it is re-marked. Keep it on the way out, never on the way back.'],
+    [`${back[k]}@0`, S[j], `${nameOf(back[k])} from the 14-4 comes back from the chair. Join it to the black going upstairs.`],
+    [`${back[1 - k]}@0`, S[1 - j], `${nameOf(back[1 - k])} from the 14-4 also comes back. Join it to the red going upstairs.`],
+  ]);
+  return list;
+}
+// A 4-way at the end of a 14-4: cable c into the box, from the switch called source.
+function endPlans(box, c, o, source) {
+  const out = `${c}.${o}`, back = COLORS.filter((x) => x !== o).map((x) => `${c}.${x}`);
+  const list = [];
+  for (const i of both) for (const j of both) for (const k of both) {
+    const [O, K] = i ? ['B', 'A'] : ['A', 'B'];
+    list.push([
+      [`${c}.g@1`, 'GN', 'Bare copper from the 14-4 goes in the ground wire nut.'],
+      [`P.${box}@1`, 'GRN', 'The bare pigtail goes on the green screw.'],
+      [`${out}@1`, O + (1 + j), `${nameOf(out)} brings a traveler out from the ${source} switch. It goes on a ${PAIR[O]} screw.`],
+      [`${c}.w@1`, O + (2 - j), `The taped white is the other wire coming out. It goes on the other ${PAIR[O]} screw, so the two stay together.`],
+      [`${back[0]}@1`, K + (1 + k), `${nameOf(back[0])} carries a traveler back. It goes on a ${PAIR[K]} screw.`],
+      [`${back[1]}@1`, K + (2 - k), `${nameOf(back[1])} is the other way back. It goes on the other ${PAIR[K]} screw.`],
+    ]);
   }
   return list;
-})();
+}
+// The chair box once a second 14-4 (Y) carries on to the floor. The chair switch can come
+// before the floor switch, as taught, or after it: the travelers don't care.
+function middlePlans(o, y) {
+  const xb = COLORS.filter((c) => c !== o).map((c) => `X.${c}`), yb = COLORS.filter((c) => c !== y).map((c) => `Y.${c}`);
+  const xo = [`X.${o}`, 'X.w'], yo = [`Y.${y}`, 'Y.w'];
+  const tape = (w) => (WIRES[w].taped ? 'The taped white' : nameOf(w));
+  const list = [];
+  for (const after of both) {
+    const [onX, onY, nutX, nutY] = after ? [xb, yb, xo, yo] : [xo, yo, xb, yb];
+    for (const i of both) for (const j of both) for (const k of both) for (const l of both) for (const m of both) {
+      const [O, K] = i ? ['B', 'A'] : ['A', 'B'];
+      list.push([
+        ['X.g@1', 'GN', 'Bare copper from the bottom box goes in the ground wire nut.'],
+        ['Y.g@0', 'GN', 'Bare copper from the new 14-4 joins the other grounds.'],
+        ['P.M@1', 'GRN', 'The bare pigtail goes on the green screw.'],
+        [`${nutX[0]}@1`, S[l], `${tape(nutX[0])} going to the bottom box comes off its screw and into an orange wire nut. Now it waits for a wire from the floor.`],
+        [`${nutX[1]}@1`, S[1 - l], `${tape(nutX[1])} going to the bottom box comes off too, and into the other orange wire nut.`],
+        [`${onX[0]}@1`, O + (1 + j), `${tape(onX[0])} from the bottom box goes on a ${PAIR[O]} screw.`],
+        [`${onX[1]}@1`, O + (2 - j), `${tape(onX[1])} from the bottom box is its partner. It goes on the other ${PAIR[O]} screw.`],
+        [`${onY[0]}@0`, K + (1 + k), `${tape(onY[0])} in the new 14-4 goes on a ${PAIR[K]} screw. It carries a traveler between here and the floor.`],
+        [`${onY[1]}@0`, K + (2 - k), after ? `${tape(onY[1])} goes on the other ${PAIR[K]} screw.` : `The taped white goes on the other ${PAIR[K]} screw. It is a traveler on the way out, just like the one from the bottom box.`],
+        [`${nutY[m]}@0`, S[l], `${tape(nutY[m])} in the new 14-4 connects back from the floor. Join it to the ${colorOf(nutX[0])} in the orange nut.`],
+        [`${nutY[1 - m]}@0`, S[1 - l], `${tape(nutY[1 - m])} does the same. Join it to the ${colorOf(nutX[1])} in the other orange nut.`],
+      ]);
+    }
+  }
+  return list;
+}
+const LOOP = COLORS.map((o) => ({ B: bottomPlans(o), M: endPlans('M', 'X', o, 'bottom') }));
+const FLOOR = COLORS.flatMap((o) => COLORS.map((y) => ({ B: bottomPlans(o), M: middlePlans(o, y), D: endPlans('D', 'Y', y, 'chair') })));
+
 // The right answer closest to what the player has already done.
 function loopPlan(s, box) {
-  const score = (p, b) => p.filter(([e, want]) => s.at[e] === `${b}.${want}`).length;
-  const best = (list, b) => list.reduce((a, p) => (score(p, b) > score(a, b) ? p : a));
-  const picks = LOOP.map((v) => ({ B: best(v.B, 'B'), M: best(v.M, 'M') }));
-  const sum = (v) => score(v.B, 'B') + score(v.M, 'M');
-  return picks.reduce((a, v) => (sum(v) > sum(a) ? v : a))[box];
+  const now = {};
+  for (const [e, term] of Object.entries(s.at)) now[e] = term?.slice(2);
+  let best, top = -1;
+  for (const v of s.lesson === 'floor' ? FLOOR : LOOP) {
+    let sum = 0;
+    const pick = {};
+    for (const b of Object.keys(v)) {
+      let most = -1;
+      for (const p of v[b]) {
+        let n = 0;
+        for (const [e, want] of p) if (now[e] === want) n += 1;
+        if (n > most) { most = n; pick[b] = p; }
+      }
+      sum += most;
+    }
+    if (sum > top) { top = sum; best = pick; }
+  }
+  return best[box];
 }
 
 // The plan for this game. Either cable may use either pair on a 4-way, so follow
 // whichever way round the player has started.
 function plan(s, box) {
-  if (s.lesson === 'loop' && box !== 'T') return loopPlan(s, box);
+  if (s.loop && box !== 'T') return loopPlan(s, box);
   if (box === 'T' && s.lesson === '4') return PLAN.T.map(([e, want, why]) => [e.replace('R.', 'U.'), want, why]);
   if (box !== 'M') return PLAN[box];
   const flip = (want) => ({ PA: 'PB', PB: 'PA' }[want] || want);
@@ -136,12 +193,14 @@ function plan(s, box) {
   return PLAN.M.map(([e, want, why]) => [e, flip(want), want[0] === 'P' ? why.replace(/dark|brass/g, (w) => swap[w]) : why]);
 }
 
-// lesson: '3' (both 3-ways), '4' (4-way in the run) or 'loop' (4-way on one 14-4)
+// lesson: '3' (both 3-ways), '4' (4-way in the run), 'loop' (4-way on one 14-4)
+// or 'floor' (a second 4-way, on a 14-4 from the first)
 function newGame(lesson = '3') {
   const four = lesson !== '3';
-  const ends = { 3: ENDS3, 4: ENDS4, loop: ENDS1 }[lesson];
+  const ends = { 3: ENDS3, 4: ENDS4, loop: ENDS1, floor: ENDS_FLOOR }[lesson];
   const s = {
     lesson, four, ends,
+    loop: lesson === 'loop' || lesson === 'floor', // travelers detour through a 14-4
     boxes: Object.keys(ends),
     main: true,
     breakers: {
@@ -149,8 +208,8 @@ function newGame(lesson = '3') {
       2: { name: 'BASEMENT LIGHTS', rating: 15, on: true, tripped: false },
       3: { name: 'FURNACE', rating: 20, on: true, tripped: false },
     },
-    placed: { B: false, M: false, T: false },
-    pos: { B: 'down', M: 'down', T: 'down' },
+    placed: { B: false, M: false, D: false, T: false },
+    pos: { B: 'down', M: 'down', D: 'down', T: 'down' },
     at: {}, // movable wire end -> terminal such as 'B.COM', or null when loose
     held: null, // a wire end, or 'SW' for a switch from the toolbox
     proved: false, // tested dead since the power was last on
@@ -160,7 +219,11 @@ function newGame(lesson = '3') {
     shortSeen: false, // tripped, and no wire has moved since
   };
   for (const b of s.boxes) for (const e of ends[b]) s.at[e] = null;
-  if (four) for (const b of ['B', 'T']) { // the 3-way job is already done
+  if (lesson === 'floor') { // so is the one-cable job
+    const before = solved('loop');
+    Object.assign(s.at, before.at);
+    for (const b of before.boxes) s.placed[b] = true;
+  } else if (four) for (const b of ['B', 'T']) { // the 3-way job is already done
     const screws = ['T1', 'T2'];
     s.placed[b] = true;
     for (const [e, want] of lesson === 'loop' ? PLAN[b] : plan(s, b)) s.at[e] = `${b}.${want === 'TRV' ? screws.shift() : want}`;
@@ -176,11 +239,11 @@ function nets(s, pos = s.pos) {
   for (const [end, term] of Object.entries(s.at)) if (term) join(end, term);
   join('F.h@0', 'BRK2'); join('F.n@0', 'NBAR'); join('F.g@0', 'NBAR'); // bonded at the panel
   join('L.h@1', 'LAMP_H'); join('L.n@1', 'LAMP_N');
-  join('P.B@0', 'B.GN'); join('P.T@0', 'T.GN'); join('P.M@0', 'M.GN');
+  join('P.B@0', 'B.GN'); join('P.T@0', 'T.GN'); join('P.M@0', 'M.GN'); join('P.D@0', 'D.GN');
   for (const b of ['B', 'T']) if (s.placed[b]) join(`${b}.COM`, `${b}.${pos[b] === 'up' ? 'T1' : 'T2'}`);
-  if (s.placed.M) { // straight through, or crossed over
-    join('M.A1', pos.M === 'up' ? 'M.B1' : 'M.B2');
-    join('M.A2', pos.M === 'up' ? 'M.B2' : 'M.B1');
+  for (const b of ['M', 'D']) if (s.placed[b]) { // straight through, or crossed over
+    join(`${b}.A1`, `${b}.${pos[b] === 'up' ? 'B1' : 'B2'}`);
+    join(`${b}.A2`, `${b}.${pos[b] === 'up' ? 'B2' : 'B1'}`);
   }
   return find;
 }
@@ -234,22 +297,22 @@ function nextMove(s, box) {
 function review(s) {
   const out = [];
   const plain = { COM: 'the black common screw', TRV: 'a brass screw', PA: 'a dark screw', PB: 'a brass screw', GRN: 'the green screw', NN: 'the neutral wire nut', GN: 'the ground wire nut' };
-  const from = { F: 'from the panel', R: 'in the 3-wire cable', U: 'in the 3-wire cable', X: 'in the 14-4 cable', L: 'going to the light', P: 'pigtail' };
+  const from = { F: 'from the panel', R: 'in the 3-wire cable', U: 'in the 3-wire cable', X: 'in the 14-4 cable', Y: 'in the 14-4 cable', L: 'going to the light', P: 'pigtail' };
   for (const box of s.boxes) {
     const steps = plan(s, box);
     const where = (end, want) => {
       if (want[0] !== 'S') return plain[want] || { T: 'a brass screw', A: 'a dark screw', B: 'a brass screw' }[want[0]];
       const mate = steps.find(([e, w]) => w === want && e !== end)[0];
-      return `an orange wire nut, joined to the ${colorOf(mate)} wire ${wireOf(mate)[0] === 'X' ? 'in the 14-4' : 'going upstairs'}`;
+      return `an orange wire nut, joined to the ${colorOf(mate)} wire ${{ X: box === 'M' ? 'from the bottom box' : 'in the 14-4', Y: 'going to the floor box', R: 'going upstairs' }[wireOf(mate)[0]]}`;
     };
-    const src = box === 'M' ? { ...from, R: 'from the bottom box', U: 'going to the top box' } : from;
+    const src = box === 'M' ? { ...from, R: 'from the bottom box', U: 'going to the top box', ...(s.lesson === 'floor' ? { X: 'from the bottom box', Y: 'going to the floor box' } : {}) } : from;
     if (!s.placed[box]) { out.push({ box, end: null, text: `The ${BOX_NAME[box]} box has no switch yet.` }); continue; }
     const bad = steps.filter(([e, want]) => !termOk(s.at[e], want));
     const byImportance = { COM: 0, TRV: 1, PA: 1, PB: 1, NN: 2, GN: 3, GRN: 4 };
     bad.sort((a, b) => (byImportance[a[1]] ?? 1) - (byImportance[b[1]] ?? 1));
     for (const [end, want] of bad) {
       const w = WIRES[wireOf(end)];
-      out.push({ box, end, text: `${{ B: 'Bottom', M: 'Chair', T: 'Top' }[box]} box: the ${colorOf(end)} wire ${src[w.cable]} ${s.at[end] ? 'belongs on' : 'is loose. It goes on'} ${where(end, want)}.` });
+      out.push({ box, end, text: `${cap(BOX_NAME[box])} box: the ${colorOf(end)} wire ${src[w.cable]} ${s.at[end] ? 'belongs on' : 'is loose. It goes on'} ${where(end, want)}.` });
     }
   }
   return out;

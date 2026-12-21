@@ -107,6 +107,15 @@ const STEPS_LOOP = [
   ['on', 'Turn the breaker back on'],
   ['test', 'Test all eight switch positions'],
 ];
+const STEPS_FLOOR = [
+  STEPS3[0],
+  STEPS3[1],
+  ['place', 'Put a 4-way switch in the floor box'],
+  ['M', 'Send the travelers on from the chair box'],
+  ['D', 'Wire the floor switch'],
+  ['on', 'Turn the breaker back on'],
+  ['test', 'Test all 16 switch positions'],
+];
 
 const boxDone = (b) => (guide ? s.placed[b] && !E.nextMove(s, b) : E.attached(s, b));
 const tested = () => E.allTested(s);
@@ -128,17 +137,21 @@ function lesson() {
   const st = step();
   const other = E.BOX_NAME[st];
   switch (st) {
-    case 'off': return { target: view === 'panel' ? 'breaker' : 'panel', go: 'panel', html: s.lesson === 'loop'
+    case 'off': return { target: view === 'panel' ? 'breaker' : 'panel', go: 'panel', html: s.lesson === 'floor'
+      ? '<p>Three switches already work. One new <b>14-4 cable</b> runs from the chair box to a <b>new box in the floor</b>. The bottom and top boxes stay closed.</p><p>Go to the power panel and turn off <b>Basement Lights</b>.</p>'
+      : s.lesson === 'loop'
       ? '<p>The two 3-ways already work, and the cable between them stays as it is. One new <b>14-4 cable</b> runs from the bottom box to a <b>new box by your chair</b>.</p><p>The bottom box is live. Go to the power panel and turn off <b>Basement Lights</b>.</p>'
       : s.four
       ? '<p>The 3-way switches are already wired. The cable between them now stops at a <b>new box by your chair</b>, so the light is out until you put a 4-way switch there.</p><p>That cable can be live. Go to the power panel and turn off <b>Basement Lights</b>.</p>'
       : '<p>There is live power in the bottom box. Go to the power panel and turn off <b>Basement Lights</b>.</p>' };
-    case 'prove': return { target: 'B', go: 'B', tool: 'tester', end: 'F.h@1', html: `<p>Labels in panels are often wrong, so check. Pick up the <b>voltage tester</b> and touch the <b>black wire from the panel</b> in the bottom box.</p><p>${s.lesson === 'loop' ? 'That wire is always live when the breaker is on, so it is the one to trust.' : s.four ? 'Test there because that wire is always live when the breaker is on. A traveler at the chair can be silent just because of how the bottom switch is set.' : 'With a real tester, try it on something you know is live first, so you know it works.'}</p>` };
-    case 'place': return { target: view === 'stairs' ? 'boxes' : 'tray', tool: 'hand', go: view === 'stairs' || (E.BOX_NAME[view] && !s.placed[view]) ? null : 'stairs', html: s.four
+    case 'prove': return { target: 'B', go: 'B', tool: 'tester', end: 'F.h@1', html: `<p>Labels in panels are often wrong, so check. Pick up the <b>voltage tester</b> and touch the <b>black wire from the panel</b> in the bottom box.</p><p>${s.loop ? 'That wire is always live when the breaker is on, so it is the one to trust.' : s.four ? 'Test there because that wire is always live when the breaker is on. A traveler at the chair can be silent just because of how the bottom switch is set.' : 'With a real tester, try it on something you know is live first, so you know it works.'}</p>` };
+    case 'place': return { target: view === 'stairs' ? 'boxes' : 'tray', tool: 'hand', go: view === 'stairs' || (E.BOX_NAME[view] && !s.placed[view]) ? null : 'stairs', html: s.lesson === 'floor'
+      ? '<p>Drag the second 4-way switch into the box in the floor. It works just like the one by the chair: it swaps the travelers and passes them on.</p><p>A real one has to be <b>rated for floor use</b>.</p>'
+      : s.four
       ? '<p>Drag the 4-way switch into the box by the chair. A 4-way has <b>two pairs of screws plus a green one</b>, and no common. It goes between the two 3-ways and swaps the travelers.</p>'
       : '<p>Drag a 3-way switch into each box. A 3-way has <b>three screws plus a green one</b>, and no ON or OFF printed on the handle.</p>' };
-    case 'B': case 'M': case 'T': {
-      if (!guide) return { go: st, tool: 'hand', html: `<p>Wire the ${other} box. Drag every wire end to a screw or a wire nut.</p><p>${s.lesson === 'loop' && st === 'B' ? 'The 3-way\'s brass screws feed two wires of the 14-4 going <b>out</b>. The other two come <b>back</b> and join the wires going upstairs in the orange nuts. Keep the taped white on the way out.' : s.lesson === 'loop' && st === 'M' ? 'Put the two wires that come out from the bottom switch on one color of screw, and the two that go back on the other.' : st === 'M' ? 'The dark screws are one pair and the brass screws are the other. Keep each cable\'s two travelers together on one pair.' : TRAVELER}</p>` };
+    case 'B': case 'M': case 'D': case 'T': {
+      if (!guide) return { go: st, tool: 'hand', html: `<p>Wire the ${other} box. Drag every wire end to a screw or a wire nut.</p><p>${s.loop && st === 'B' ? 'The 3-way\'s brass screws feed two wires of the 14-4 going <b>out</b>. The other two come <b>back</b> and join the wires going upstairs in the orange nuts. Keep the taped white on the way out.' : s.lesson === 'floor' && st === 'M' ? 'The two wires going <b>back</b> to the bottom box come off the 4-way and into the orange nuts. Two wires of the new 14-4 take their screws and go <b>out</b> to the floor. The other two come back and join the orange nuts.' : s.loop && st === 'D' ? 'Put the two wires that come out from the chair switch on one color of screw, and the two that go back on the other.' : s.loop && st === 'M' ? 'Put the two wires that come out from the bottom switch on one color of screw, and the two that go back on the other.' : st === 'M' ? 'The dark screws are one pair and the brass screws are the other. Keep each cable\'s two travelers together on one pair.' : TRAVELER}</p>` };
       const m = E.nextMove(s, st);
       const kinds = { TRV: ['T1', 'T2'], PA: ['A1', 'A2'], PB: ['B1', 'B2'] }[m.want] || [m.want];
       const holder = (k) => (E.SCREWS[st].includes(k) ? Object.keys(s.at).find((e) => s.at[e] === `${st}.${k}` && e !== m.end) : null);
@@ -151,14 +164,16 @@ function lesson() {
       return { target: st, go: st, tool: 'hand', end: m.end, terms: free, html: `<p>${m.why}</p>` };
     }
     case 'on': return { target: view === 'panel' ? 'breaker' : 'panel', go: 'panel', html: '<p>Every wire is connected. In a real house you would now fold the wires in and screw on the cover plates.</p><p>Go turn <b>Basement Lights</b> back on.</p>' };
-    case 'test': return { go: 'stairs', html: s.four
+    case 'test': return { go: 'stairs', html: s.lesson === 'floor'
+      ? '<p>Flip the four switches until all 16 positions are filled in. The light should change on <b>every</b> flip, including the one in the floor.</p><p>Turn on <b>See the wires in the wall</b> to follow the power out to the floor and back.</p>'
+      : s.four
       ? '<p>Flip the three switches until all eight positions are filled in. The light should change on <b>every</b> flip, including the one by the chair.</p><p>Turn on <b>See the wires in the wall</b> to watch the 4-way swap the travelers.</p>'
       : '<p>Flip the switches at the top and bottom until all four positions are filled in. The light should change on <b>every</b> flip.</p><p>Turn on <b>See the wires in the wall</b> to watch the power switch from one traveler to the other.</p>' };
     case 'tripped': return { go: 'panel', html: '<p>The breaker tripped. The hot wire is touching a neutral or a ground.</p><p>Reset the breaker to OFF, then find the mistake.</p>' };
     case 'repair': return { html: `<p>${s.shortSeen ? 'There is still a short: the hot wire is touching a neutral or a ground.' : 'The wiring still needs a fix.'}</p><p>${s.proved ? 'The wires are proved dead. Use <b>Check my wiring</b> to see what to move.' : 'Before you touch anything, use the <b>voltage tester</b> on the black wire from the panel in the bottom box.'}</p>` };
     case 'fix': return { html: `<p>${E.works(s)
       ? 'The light works, but the wiring isn\'t right yet, and that can be dangerous.'
-      : s.lesson === 'loop' ? 'Some flips don\'t change the light. The usual cause is an <b>out wire and a back wire</b> sharing one color of screw at the 4-way.'
+      : s.loop ? 'Some flips don\'t change the light. The usual cause is an <b>out wire and a back wire</b> sharing one color of screw at a 4-way.'
       : s.four ? 'Some flips don\'t change the light. The usual cause is a cable whose two travelers are on <b>different colors of screw</b> at the 4-way.'
       : 'That isn\'t working as a 3-way: some flips don\'t change the light. The usual cause is a <b>traveler and the common swapped</b>.'}</p><p>Turn the breaker off, prove it dead, and use <b>Check my wiring</b>.</p>` };
     default: if (demo) return { html: `<p><b>This is the finished job.</b> Flip any switch and the light changes. The yellow glow shows which wires are live.</p><p>Open a box to see how it's wired. When you're ready to try, press <b>Back to wiring</b>.</p>` };
@@ -208,15 +223,15 @@ function render() {
   $('guide').textContent = `Guide: ${guide ? 'on' : 'off'}`;
   $('guide').setAttribute('aria-pressed', guide);
 
-  const STEPS = { 3: STEPS3, 4: STEPS4, loop: STEPS_LOOP }[s.lesson];
-  const key = { tripped: 'on', repair: 'on', fix: 'test' }[st] || (s.lesson === '4' && E.BOX_NAME[st] ? 'M' : s.lesson === 'loop' && st === 'T' ? 'B' : st);
+  const STEPS = { 3: STEPS3, 4: STEPS4, loop: STEPS_LOOP, floor: STEPS_FLOOR }[s.lesson];
+  const key = { tripped: 'on', repair: 'on', fix: 'test' }[st] || (s.lesson === '4' && E.BOX_NAME[st] ? 'M' : s.lesson === 'loop' && st === 'T' ? 'B' : s.lesson === 'floor' && (st === 'B' || st === 'T') ? 'M' : st);
   const idx = st === 'done' ? STEPS.length : STEPS.findIndex(([k]) => k === key);
   $('steps').innerHTML = STEPS.map(([, name], i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}">${name}</li>`).join('');
   const html = l.html + (l.again ? '<button data-again="0" class="primary">Again, without the guide</button>' : '');
   if ($('coach').dataset.html !== html) { $('coach').innerHTML = html; $('coach').dataset.html = html; }
 
   $('results').hidden = !['test', 'fix', 'repair', 'done'].includes(st) || (st === 'repair' && s.shortSeen);
-  $('results').innerHTML = `<table><caption>Switch test</caption><tr>${s.boxes.map((b) => `<th>${{ B: 'Bottom', M: 'Chair', T: 'Top' }[b]}</th>`).join('')}<th>Light</th></tr>${
+  $('results').innerHTML = `<table><caption>Switch test</caption><tr>${s.boxes.map((b) => `<th>${{ B: 'Bottom', M: 'Chair', D: 'Floor', T: 'Top' }[b]}</th>`).join('')}<th>Light</th></tr>${
     E.combos(s).map((pos) => {
       const r = s.tests[E.comboKey(s, pos)];
       return `<tr class="${s.boxes.every((b) => s.pos[b] === pos[b]) ? 'here' : ''}">${s.boxes.map((b) => `<td>${pos[b]}</td>`).join('')}<td>${r === undefined ? 'not tested' : r ? 'ON' : 'off'}</td></tr>`;
@@ -229,10 +244,14 @@ function render() {
 function showDone() {
   const d = $('done');
   sfx.win();
-  d.innerHTML = `<h2>${s.four ? 'Lights out from your chair' : 'It works from both ends'}</h2>
-    <p>The light changes on every flip, from ${s.four ? 'the bottom, the top and the chair' : 'the bottom and the top'}. ${s.zaps ? `You were zapped ${s.zaps === 1 ? 'once' : `${s.zaps} times`}, so watch that breaker.` : 'No zaps.'} ${s.trips ? `The breaker tripped ${s.trips === 1 ? 'once' : `${s.trips} times`}.` : ''}</p>
+  d.innerHTML = `<h2>${s.lesson === 'floor' ? 'Four switches, one light' : s.four ? 'Lights out from your chair' : 'It works from both ends'}</h2>
+    <p>The light changes on every flip, from ${s.lesson === 'floor' ? 'the bottom, the top, the chair and the floor' : s.four ? 'the bottom, the top and the chair' : 'the bottom and the top'}. ${s.zaps ? `You were zapped ${s.zaps === 1 ? 'once' : `${s.zaps} times`}, so watch that breaker.` : 'No zaps.'} ${s.trips ? `The breaker tripped ${s.trips === 1 ? 'once' : `${s.trips} times`}.` : ''}</p>
     <h3>Take this to the real job</h3>
-    <ul>${s.lesson === 'loop' ? `<li>The cable between the two 3-ways was never cut. The travelers just take a detour to the chair and back.</li>
+    <ul>${s.lesson === 'floor' ? `<li>Every extra switch is another 4-way in the travelers. This one repeated the one-cable trick, starting from the chair box.</li>
+    <li><b>Use parts made for floors.</b> A normal wall switch and cover aren't made to be stepped on, spilled on or mopped. The switch, box and cover all need a floor rating, and a 4-way version may be hard to find.</li>
+    <li><b>Is the floor concrete?</b> Ordinary indoor cable can't be buried in a slab. You'd typically need conduit with wire rated for wet locations.</li>
+    <li><b>Check the box size.</b> With 14-gauge wire, the chair box now needs about 22 cubic inches, or 24 with internal clamps.</li>
+    <li><b>Is there an easier way?</b> A smart switch with a wireless button or foot pedal needs no floor box at all.</li>` : s.lesson === 'loop' ? `<li>The cable between the two 3-ways was never cut. The travelers just take a detour to the chair and back.</li>
     <li><b>Check the box size.</b> With 14-gauge wire, the bottom box now needs about 24 cubic inches, or 26 with internal clamps. Many single boxes are smaller, so you may need a deeper or two-gang box.</li>
     <li><b>Re-mark the white.</b> It is a traveler here, so tape it at both ends and use it on the way out.</li>
     <li><b>Ask about a neutral at the chair.</b> This cable has no wire left for one. Newer codes often want one at a light switch, with exceptions. Your inspector can tell you.</li>` : s.four ? `<li>A 4-way always goes between two 3-ways, in the travelers. Want a fourth switch? Add another 4-way in the same run.</li>
@@ -242,7 +261,7 @@ function showDone() {
     <li>The brass screws are the travelers. They only connect the two switches to each other, and it doesn't matter which is which.</li>
     <li>Go by screw color, not position. The two switches here had the common in different places.</li>
     <li>Replacing an old switch? Tag the wire on its common screw before you take anything off.</li>`}</ul>
-    <button class="primary" data-again="0">Again, without the guide</button>${{ 3: '<button data-lesson="4">Next: add a 4-way by the chair</button>', 4: '<button data-lesson="loop">Next: do it with one new cable</button>', loop: '' }[s.lesson]}<button data-close="1">Keep playing with it</button>`;
+    <button class="primary" data-again="0">Again, without the guide</button>${{ 3: '<button data-lesson="4">Next: add a 4-way by the chair</button>', 4: '<button data-lesson="loop">Next: do it with one new cable</button>', loop: '<button data-lesson="floor">Next: add a floor switch</button>', floor: '' }[s.lesson]}<button data-close="1">Keep playing with it</button>`;
   if (!d.open) d.showModal();
 }
 
@@ -351,6 +370,7 @@ let sketch = null;
 const planSvg = $('schematic').querySelector('svg');
 function drawPlan() {
   const focus = document.activeElement?.dataset?.key;
+  planSvg.setAttribute('viewBox', `0 0 ${planSize(sketch.lesson).join(' ')}`);
   planSvg.innerHTML = schematic(sketch);
   planSvg.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
 }
@@ -382,4 +402,4 @@ document.addEventListener('click', (ev) => {
   if (ev.target.dataset?.close) $('done').close();
 });
 
-openLesson({ '#4way': '4', '#one-cable': 'loop' }[location.hash] || '3');
+openLesson({ '#4way': '4', '#one-cable': 'loop', '#floor': 'floor' }[location.hash] || '3');

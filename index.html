@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3-Way Switch Trainer</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <header>
   <h1>3-WAY SWITCH TRAINER</h1>
-  <div id="lessons" role="group" aria-label="Lesson"><button data-lesson="3">3-way</button><button data-lesson="4">4-way</button><button data-lesson="loop">4-way, one cable</button></div>
+  <div id="lessons" role="group" aria-label="Lesson"><button data-lesson="3">3-way</button><button data-lesson="4">4-way</button><button data-lesson="loop">4-way, one cable</button><button data-lesson="floor">Floor switch</button></div>
   <button id="guide" aria-pressed="true">Guide: on</button>
   <button id="mute" aria-pressed="false">Sound: on</button>
 </header>
@@ -20,6 +20,7 @@
       <button data-view="panel">Power panel</button>
       <button data-view="B">Bottom box</button>
       <button data-view="M">Chair box</button>
+      <button data-view="D">Floor box</button>
       <button data-view="T">Top box</button>
     </nav>
     <div id="frame"><svg id="scene" role="group" aria-label="Training scene"></svg><div id="say" role="status" hidden></div></div>
@@ -46,10 +47,10 @@
   <svg viewBox="0 0 600 700" role="group" aria-label="Schematic of the finished wiring"></svg>
   <p class="small">Bare grounds are left out to keep it readable: in each box they all join together, with one to the switch's green screw.<span id="schematicNote"></span></p>
 </dialog>
-<script src="engine.js?v=9"></script>
-<script src="audio.js?v=9"></script>
-<script src="views.js?v=9"></script>
-<script src="schematic.js?v=9"></script>
-<script src="main.js?v=9"></script>
+<script src="engine.js?v=10"></script>
+<script src="audio.js?v=10"></script>
+<script src="views.js?v=10"></script>
+<script src="schematic.js?v=10"></script>
+<script src="main.js?v=10"></script>
 </body>
 </html>

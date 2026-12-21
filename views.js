@@ -1,8 +1,8 @@
 // SVG drawings, built as strings from the game state.
 const INK = { black: '#17181a', white: '#f3f0e4', red: '#d5342b', bare: '#d08a45', blue: '#1b3bb0' };
 const SHEATH = { '14-2': '#f3f0e4', '14-3': '#8cc4ee', '14-4': '#cfaef0' };
-const typeOf = (cable) => ({ R: '14-3', U: '14-3', X: '14-4' }[cable] || '14-2');
-const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 640', M: '0 0 760 640', T: '0 0 760 640' };
+const typeOf = (cable) => ({ R: '14-3', U: '14-3', X: '14-4', Y: '14-4' }[cable] || '14-2');
+const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 640', M: '0 0 760 640', D: '0 0 760 640', T: '0 0 760 640' };
 
 const text = (x, y, str, size = 16, fill = '#d9dce1', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${fill}">${str}</text>`;
 const hot = (shape, attrs, key, aria, geo) => `<${shape} class="hit" tabindex="0" role="button" data-key="${key}" aria-label="${aria}" ${attrs} ${geo}/>`;
@@ -13,6 +13,7 @@ const SWITCH = {
   M: { B1: [-85, -80], B2: [85, -80], A1: [-85, 50], A2: [85, 50], GRN: [85, 110] },
   T: { COM: [-85, -80], T1: [85, -80], T2: [85, 10], GRN: [85, 110] },
 };
+SWITCH.D = SWITCH.M;
 const SCREW_INK = { COM: '#2b2a2c', T1: '#d9b04a', T2: '#d9b04a', GRN: '#3f9e5b', A1: '#2b2a2c', A2: '#2b2a2c', B1: '#d9b04a', B2: '#d9b04a' };
 const SCREW_NAME = { COM: 'black common screw', T1: 'brass traveler screw', T2: 'brass traveler screw', GRN: 'green ground screw', A1: 'dark traveler screw', A2: 'dark traveler screw', B1: 'brass traveler screw', B2: 'brass traveler screw' };
 
@@ -31,7 +32,7 @@ const miniSwitch = (x, y, pos) => `<rect x="${x - 26}" y="${y - 40}" width="52" 
   <rect x="${x - 8}" y="${y - 20}" width="16" height="40" rx="2" fill="#cfc9b8"/><rect x="${x - 6}" y="${pos === 'up' ? y - 24 : y}" width="12" height="24" rx="3" fill="#fff" stroke="#6d6a5f" stroke-width="1.5"/>`;
 
 // ---------- stairs ----------
-const SCENE_BOX = { B: [255, 400], M: [728, 462], T: [860, 130] };
+const SCENE_BOX = { B: [255, 400], M: [728, 462], D: [895, 460], T: [860, 130] };
 
 function stairs(s, ui) {
   const on = Engine.lit(s);
@@ -42,7 +43,7 @@ function stairs(s, ui) {
   const treads = Array.from({ length: 10 }, (_, i) => `<rect x="${324 + i * 44}" y="${548 - i * 28}" width="54" height="9" rx="2" fill="${edge}"/>`).join('');
   const box = (b) => {
     const [x, y] = SCENE_BOX[b];
-    const name = { B: 'BOTTOM', M: 'CHAIR', T: 'TOP' }[b];
+    const name = { B: 'BOTTOM', M: 'CHAIR', D: 'FLOOR', T: 'TOP' }[b];
     if (!s.placed[b]) return `<rect x="${x - 28}" y="${y - 42}" width="56" height="84" rx="5" fill="#2f6ca3" stroke="#18395a" stroke-width="4"/>
       <path d="M${x - 12} ${y - 38}q-4 30 4 40M${x + 4} ${y - 38}q8 26 0 44" fill="none" stroke="#17181a" stroke-width="4"/><path d="M${x - 3} ${y + 38}q-6-20 2-30" fill="none" stroke="#f3f0e4" stroke-width="4"/>
       ${text(x, y - 54, `${name} BOX`, 17, on ? '#2b2008' : '#fff')}${hot('rect', `data-view="${b}"`, `v${b}`, `Open the ${name.toLowerCase()} box`, `x="${x - 40}" y="${y - 70}" width="80" height="124"`)}`;
@@ -52,10 +53,11 @@ function stairs(s, ui) {
       ${hot('rect', `data-view="${b}"`, `v${b}`, `Open the ${name.toLowerCase()} box`, `x="${x - 44}" y="${y + 46}" width="88" height="40"`)}`;
   };
   const left = s.boxes.filter((b) => !s.placed[b]).length;
-  const tools = left ? `<rect x="815" y="400" width="165" height="200" rx="6" fill="#6b2620" stroke="#2f0f0c" stroke-width="4"/><path d="M860 400v-18h75v18" fill="none" stroke="#2f0f0c" stroke-width="8"/>
+  // The floor box takes the toolbox's usual spot, so there it goes on the wall instead.
+  const tools = left ? `<g${s.lesson === 'floor' ? ' transform="translate(-730 -345)"' : ''}><rect x="815" y="400" width="165" height="200" rx="6" fill="#6b2620" stroke="#2f0f0c" stroke-width="4"/><path d="M860 400v-18h75v18" fill="none" stroke="#2f0f0c" stroke-width="8"/>
     ${text(897, 428, 'TOOLBOX', 17, '#fff')}${Array.from({ length: left }, (_, i) => miniSwitch(left === 1 ? 897 : 862 + i * 70, 488, 'down')).join('')}
-    ${text(897, 560, s.four ? '4-way switch' : left === 2 ? '3-way switches' : '3-way switch', 17, '#fff')}${text(897, 582, s.four ? 'Drag it to the chair box' : 'Drag one to each box', 15, '#fff')}
-    ${hot('rect', 'data-sw="1"', 'sw', `Pick up a ${s.four ? 4 : 3}-way switch`, 'x="815" y="395" width="165" height="205"')}` : '';
+    ${text(897, 560, s.four ? '4-way switch' : left === 2 ? '3-way switches' : '3-way switch', 17, '#fff')}${text(897, 582, s.four ? `Drag it to the ${s.lesson === 'floor' ? 'floor' : 'chair'} box` : 'Drag one to each box', 15, '#fff')}
+    ${hot('rect', 'data-sw="1"', 'sw', `Pick up a ${s.four ? 4 : 3}-way switch`, 'x="815" y="395" width="165" height="205"')}</g>` : '';
   const pick = ui.target === 'boxes' ? s.boxes.filter((b) => !s.placed[b]).map((b) => `<rect class="pulse" x="${SCENE_BOX[b][0] - 36}" y="${SCENE_BOX[b][1] - 50}" width="72" height="100" rx="8"/>`).join('') : '';
   return `<defs><radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".25" stop-color="#ffe9a3" stop-opacity=".45"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>
     <rect width="1000" height="640" fill="${wall}"/><path d="M0 470H300L760 200H1000V640H0Z" fill="${wallLow}" opacity=".5"/>
@@ -63,7 +65,7 @@ function stairs(s, ui) {
     <path d="${steps}V640H330Z" fill="${wood}"/><path d="M770 300H1000V640H770Z" fill="${under}"/>
     <rect y="580" width="1000" height="60" fill="${under}"/><path d="M0 580H330" stroke="${edge}" stroke-width="6"/>${treads}<rect x="764" y="296" width="236" height="12" fill="${edge}"/>
     <path d="M330 440L770 160" stroke="${edge}" stroke-width="12" stroke-linecap="round"/><path d="M340 434V552M550 300V414M758 168V300" stroke="${edge}" stroke-width="7"/>
-    ${s.four ? chair(on, wallLow, edge) : ''}
+    ${s.lesson === 'floor' ? floorSpot(on, wallLow, edge) : ''}${s.four ? chair(on, wallLow, edge) : ''}
     ${on ? '<circle cx="560" cy="82" r="330" fill="url(#glow)"/>' : ''}
     ${wallRun(s, ui)}
     <path d="M560 22V52" stroke="#1d1e22" stroke-width="6"/><path d="M528 74Q560 32 592 74Z" fill="#2b2c31"/><circle cx="560" cy="84" r="20" fill="${on ? '#fff8d8' : '#77797f'}" stroke="#2b2c31" stroke-width="2"/>
@@ -74,6 +76,14 @@ function stairs(s, ui) {
     ${s.boxes.map(box).join('')}${tools}${pick}
     ${SCENE_BOX[ui.target] ? `<rect class="pulse" x="${SCENE_BOX[ui.target][0] - 46}" y="${SCENE_BOX[ui.target][1] + (s.placed[ui.target] ? 44 : -74)}" width="92" height="${s.placed[ui.target] ? 44 : 130}" rx="8"/>` : ''}
     ${ui.drag ? miniSwitch(ui.drag.x, ui.drag.y, 'down') : ''}`;
+}
+
+// The floor box is flat on the floor, so its switch is shown lifted out, seen from above.
+function floorSpot(on, wall, edge) {
+  return `<path d="M769 308H1000V580H769Z" fill="${wall}"/>
+    <path d="M845 556L868 576H922L945 556Z" fill="${on ? '#8d7a57' : '#2c2d31'}"/><rect x="826" y="350" width="138" height="206" rx="10" fill="${on ? '#8d7a57' : '#2c2d31'}" stroke="${edge}" stroke-width="2" stroke-dasharray="7 5"/>
+    ${text(895, 377, 'seen from above', 16, '#fff')}
+    <rect x="866" y="575" width="58" height="9" rx="3" fill="#f3efe2" stroke="#77736a" stroke-width="2"/>`;
 }
 
 // The nook under the stairs, with somewhere to sit.
@@ -88,10 +98,12 @@ function chair(on, wall, edge) {
 // The cables inside the wall: dashed lines with their type, or, with the wall
 // "opened", every conductor, where the live ones glow.
 function wallRun(s, ui) {
+  const fourteen4 = (c) => [[`${c}.h`, -20], [`${c}.r`, -10], [`${c}.b`, 0], [`${c}.w`, 10], [`${c}.g`, 20]];
   const run = {
     F: [['F.h', -9], ['F.n', 0], ['F.g', 9]],
     R: [['R.h', -17], ['R.r', -6], ['R.n', 5], ['R.g', 16]],
-    ...(s.lesson === 'loop' ? { X: [['X.h', -20], ['X.r', -10], ['X.b', 0], ['X.w', 10], ['X.g', 20]] } : {}),
+    ...(s.loop ? { X: fourteen4('X') } : {}),
+    ...(s.lesson === 'floor' ? { Y: fourteen4('Y') } : {}),
     ...(s.lesson === '4' ? { U: [['U.h', -17], ['U.r', -6], ['U.n', 5], ['U.g', 16]] } : {}),
     L: [['L.h', -9], ['L.n', 0], ['L.g', 9]],
   };
@@ -99,20 +111,21 @@ function wallRun(s, ui) {
     F: (o) => `M160 ${400 + o}H229`,
     U: (o) => `M754 ${462 + o}H${790 + o}V${130 + o}H834`,
     X: (o) => `M281 ${436 + o}H${322 - o}V${464 + o}H702`,
-    R: (o) => s.lesson === 'loop' ? `M281 ${384 + o}H305L706 ${145 + o}H834` : s.four ? `M281 ${400 + o}H${310 - o}V${462 + o}H702` : `M281 ${400 + o}H305L706 ${145 + o}H834`,
+    Y: (o) => `M754 ${462 + o}H${796 - o}V${610 + o}H${895 + o}V586`,
+    R: (o) => s.loop ? `M281 ${384 + o}H305L706 ${145 + o}H834` : s.four ? `M281 ${400 + o}H${310 - o}V${462 + o}H702` : `M281 ${400 + o}H305L706 ${145 + o}H834`,
     L: (o) => `M886 ${130 + o}H${945 - o}V${42 - o}H560`,
   };
   const type = typeOf;
-  const tagAt = { F: [194, 400], X: [450, 464], R: s.lesson === '4' ? [450, 462] : [505, 268], U: [790, 250], L: [730, 42] };
+  const tagAt = { F: [194, 400], X: [450, 464], Y: [846, 610], R: s.lesson === '4' ? [450, 462] : [505, 268], U: [790, 250], L: [730, 42] };
   const tags = Object.keys(run).map((c) => {
     const [x, y] = tagAt[c];
     return `<rect x="${x - 25}" y="${y - 13}" width="50" height="26" rx="4" fill="#17181c" stroke="${SHEATH[type(c)]}" stroke-width="2"/>${text(x, y + 6, type(c), 18, SHEATH[type(c)])}`;
   }).join('');
-  const legend = (body) => `<g><rect x="180" y="592" width="610" height="36" rx="4" fill="#17181c"/>${body}</g>`;
+  const legend = (body) => `<g${s.lesson === 'floor' ? ' transform="translate(-40)"' : ''}><rect x="180" y="592" width="610" height="36" rx="4" fill="#17181c"/>${body}</g>`;
 
   if (!ui.xray) {
     return Object.keys(run).map((c) => `<path d="${path[c](0)}" fill="none" stroke="#17181c" stroke-opacity=".55" stroke-width="11" stroke-dasharray="16 9"/><path d="${path[c](0)}" fill="none" stroke="${SHEATH[type(c)]}" stroke-width="6" stroke-dasharray="16 9"/>`).join('') + tags
-      + legend(`<path d="M194 610H235" stroke="#fff" stroke-width="6" stroke-dasharray="16 9"/>${text(248, 616, s.lesson === 'loop' ? 'In the wall:  14-2 = black, white, bare.  14-3 adds red.  14-4 adds red and blue.' : 'Cable in the wall.  14-2 = black, white, bare.  14-3 = the same plus red.', 18, '#fff', 'start')}`);
+      + legend(`<path d="M194 610H235" stroke="#fff" stroke-width="6" stroke-dasharray="16 9"/>${text(248, 616, s.loop ? 'In the wall:  14-2 = black, white, bare.  14-3 adds red.  14-4 adds red and blue.' : 'Cable in the wall.  14-2 = black, white, bare.  14-3 = the same plus red.', 18, '#fff', 'start')}`);
   }
   // Glows first, so one wire's glow never covers its neighbor.
   const wires = Object.entries(run).flatMap(([c, list]) => list.map(([w, o]) => ({ d: path[c](o), color: INK[Engine.WIRES[w].color], live: Engine.isHot(s, `${w}@0`) })));
@@ -148,7 +161,7 @@ const NUT_POS = { NN: [120, 330], GN: [540, 330] };
 // The one-cable lesson needs two more splices in the bottom box.
 const NUT_POS_LOOP = { S1: [112, 235], S2: [548, 235], NN: [112, 400], GN: [548, 400] };
 const isNut = (kind) => kind in NUT_POS_LOOP;
-const crowded = (s, box) => s.lesson === 'loop' && box === 'B';
+const crowded = (s, box) => s.loop && (box === 'B' || (box === 'M' && s.lesson === 'floor')); // two cables at the bottom
 const nutPos = (s, box, kind) => (crowded(s, box) ? NUT_POS_LOOP : NUT_POS)[kind];
 const NUT_LAND = [[-30, 50], [30, 50], [0, 64], [-30, 84], [30, 84], [0, 98], [-58, 66], [58, 66]];
 // Where each loose end hangs, by cable position and color.
@@ -156,17 +169,21 @@ const REST = {
   top: { black: [140, 150], red: [230, 128], white: [430, 128], bare: [525, 150] },
   bottom: { black: [140, 520], red: [230, 545], white: [430, 545], bare: [530, 535], blue: [280, 530] },
   feed: { black: [90, 525], white: [155, 550], bare: [220, 530] },
+  loopLeft: { black: [82, 525], red: [124, 550], blue: [166, 526], white: [208, 550], bare: [250, 526] },
   loop: { black: [290, 535], red: [350, 550], blue: [410, 530], white: [475, 550], bare: [560, 540] },
 };
 // Where each cable comes through the box wall.
-const cableX = (s, box, cable) => (crowded(s, box) ? { F: 190, X: 430 }[cable] : null) ?? 330;
-const restKey = (s, box, cable) => (crowded(s, box) ? { F: 'feed', X: 'loop' }[cable] : null) ?? cableSide(s, box, cable);
+const cableX = (s, box, cable) => (crowded(s, box) ? (box === 'M' ? { X: 190, Y: 430 } : { F: 190, X: 430 })[cable] : null) ?? 330;
+const restKey = (s, box, cable) => (crowded(s, box) ? (box === 'M' ? { X: 'loopLeft', Y: 'loop' } : { F: 'feed', X: 'loop' })[cable] : null) ?? cableSide(s, box, cable);
 const cableSide = (s, box, cable) => ({
   B: { F: 'bottom', X: 'bottom', R: 'top' },
-  M: { X: 'bottom', R: 'bottom', U: 'top' },
+  D: { Y: 'bottom' },
+  M: { X: 'bottom', Y: 'bottom', R: 'bottom', U: 'top' },
   T: { [s.lesson === '4' ? 'U' : 'R']: 'bottom', L: 'top' },
 }[box][cable]);
 const cableLabel = (s, box, cable) => {
+  if (cable === 'Y') return box === 'M' ? '14-4 to the floor box' : '14-4 cable, from the chair box';
+  if (cable === 'X' && crowded(s, box) && box === 'M') return '14-4 from the bottom';
   if (cable === 'X') return box === 'B' ? '14-4 to the chair box' : '14-4 cable, from the bottom box';
   if (crowded(s, box) && cable === 'F') return '14-2 from the panel';
   if (cable === 'F') return '14-2 cable from the panel';
@@ -232,15 +249,16 @@ function boxView(box) {
       return hot('circle', `data-term="${box}.${k}"`, k, SCREW_NAME[k], `cx="${x}" cy="${y}" r="28"`);
     }).join('') : '';
     const cable = (c, top) => `<rect x="${cableX(s, box, c) - 22}" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${SHEATH[typeOf(c)]}" stroke="#23252a" stroke-width="2"/>${text(cableX(s, box, c) + 36, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
-    const [topC, botC] = { B: ['R', 'F'], M: ['U', 'R'], T: ['L', s.lesson === '4' ? 'U' : 'R'] }[box];
-    const legend = (box === 'M' ? [['A1', 'One pair'], ['B1', 'Other pair'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
+    const cables = [...new Set(s.ends[box].map((e) => Engine.WIRES[Engine.wireOf(e)].cable))].filter((c) => c !== 'P');
+    const fourWay = !!SWITCH[box].A1;
+    const legend = (fourWay ? [['A1', 'One pair'], ['B1', 'Other pair'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
     const side = s.placed[box] ? `${text(690, 180, 'SCREWS', 18, '#a9adb5')}${legend}`
-      : `<g transform="translate(690 330) scale(.62)">${switchArt(box)}</g>${text(690, 178, 'Drag me into', 17, '#fff')}${text(690, 198, 'the box', 17, '#fff')}${hot('rect', 'data-sw="1"', 'sw', `Pick up the ${box === 'M' ? 4 : 3}-way switch`, 'x="630" y="160" width="125" height="300"')}${ui.target === 'tray' ? '<rect class="pulse" x="628" y="158" width="126" height="302" rx="8"/>' : ''}`;
+      : `<g transform="translate(690 330) scale(.62)">${switchArt(box)}</g>${text(690, 178, 'Drag me into', 17, '#fff')}${text(690, 198, 'the box', 17, '#fff')}${hot('rect', 'data-sw="1"', 'sw', `Pick up the ${fourWay ? 4 : 3}-way switch`, 'x="630" y="160" width="125" height="300"')}${ui.target === 'tray' ? '<rect class="pulse" x="628" y="158" width="126" height="302" rx="8"/>' : ''}`;
     const targets = ui.pulseTerms.map((k) => { const [x, y] = termPos(s, box, k); return isNut(k) ? `<rect class="pulse" x="${x - 34}" y="${y - 45}" width="68" height="90" rx="10"/>` : `<circle class="pulse" cx="${x}" cy="${y}" r="26"/>`; }).join('');
     return `<rect width="760" height="640" fill="#3a3b40"/>
       <rect x="40" y="55" width="580" height="550" rx="16" fill="#2f6ca3" stroke="#18395a" stroke-width="12"/><rect x="62" y="77" width="536" height="506" rx="8" fill="#4d86b8"/>
       ${s.placed[box] ? '' : `<rect x="245" y="155" width="170" height="350" rx="10" fill="none" stroke="#dbe9f5" stroke-width="3" stroke-dasharray="10 9"/>${text(330, 335, 'Switch goes here', 19, '#fff')}`}
-      ${s.lesson === 'loop' && box === 'M' ? cable('X', false) : `${cable(topC, true)}${cable(botC, false)}${crowded(s, box) ? cable('X', false) : ''}`}
+      ${cables.map((c) => cable(c, cableSide(s, box, c) === 'top')).join('')}
       <g pointer-events="none">${lines}</g>
       ${s.placed[box] ? `<g transform="translate(${MID})">${switchArt(box, s.pos[box])}</g>${hot('rect', `data-flip="${box}"`, 'flip', `Flip this switch, now ${s.pos[box]}`, 'x="268" y="200" width="124" height="260"')}` : ''}
       ${Engine.nutsOf(s, box).map(nut).join('')}${screwHits}${targets}${tips}${side}
@@ -248,4 +266,4 @@ function boxView(box) {
   };
 }
 
-const VIEWS = { stairs, panel, B: boxView('B'), M: boxView('M'), T: boxView('T') };
+const VIEWS = { stairs, panel, B: boxView('B'), M: boxView('M'), D: boxView('D'), T: boxView('T') };
