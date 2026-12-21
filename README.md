@@ -2,9 +2,9 @@
 
 Practice wiring a pair of 3-way switches at the bottom and top of a flight of stairs: breaker off, prove it dead, drag in the switches, wire both boxes, power up, test. Open `index.html` in a browser; there is nothing to build or install.
 
-The layout taught is panel → bottom box → top box → light, with 14/2, 14/3 and 14/2 cable.
+The layout taught is panel → bottom box → top box → light, with 14-2, 14-3 and 14-2 cable.
 
-The second lesson (`#4way` opens it directly) starts from that finished job and adds a 4-way switch in a box by the chair under the stairs, in the middle of the 14/3 run.
+The second lesson (`#4way` opens it directly) starts from that finished job and adds a 4-way switch in a box by the chair under the stairs, in the middle of the 14-3 run.
 
 When you publish a change, raise the `?v=` number in `index.html` so browsers don't mix old and new files.
 

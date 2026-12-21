@@ -199,7 +199,7 @@ function showDone() {
     <ul>${s.four ? `<li>A 4-way always goes between two 3-ways, in the travelers. Want a fourth switch? Add another 4-way in the same run.</li>
     <li>Each cable\'s black and red stay together on one pair of screws. Which cable gets which pair doesn\'t matter.</li>
     <li>Brands mark the pairs differently, by color or by IN and OUT. Read the sheet that comes with the switch.</li>
-    <li>The new box has to go in the run between the two 3-way boxes, with 14/3 cable on both sides.</li>` : `<li>The black screw is the common. One switch gets the hot from the panel there, and the other gets the wire to the light.</li>
+    <li>The new box has to go in the run between the two 3-way boxes, with 14-3 cable on both sides.</li>` : `<li>The black screw is the common. One switch gets the hot from the panel there, and the other gets the wire to the light.</li>
     <li>The brass screws are the travelers. They only connect the two switches to each other, and it doesn't matter which is which.</li>
     <li>Go by screw color, not position. The two switches here had the common in different places.</li>
     <li>Replacing an old switch? Tag the wire on its common screw before you take anything off.</li>`}</ul>

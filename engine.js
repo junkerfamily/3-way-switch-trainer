@@ -2,10 +2,10 @@
 // end and terminal is a node, connected nodes are merged into nets, and power is
 // whatever shares a net with the panel bus.
 //
-//   panel --F (14/2)--> B: bottom box --R (14/3)--> T: top box --L (14/2)--> light
+//   panel --F (14-2)--> B: bottom box --R (14-3)--> T: top box --L (14-2)--> light
 //
-// The 4-way lesson puts a third box in the middle of the 14/3 run:
-//   B: bottom box --R (14/3)--> M: box by the chair --U (14/3)--> T: top box
+// The 4-way lesson puts a third box in the middle of the 14-3 run:
+//   B: bottom box --R (14-3)--> M: box by the chair --U (14-3)--> T: top box
 
 const Engine = (() => {
 const WIRES = {

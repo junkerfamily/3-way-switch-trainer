@@ -1,5 +1,6 @@
 // SVG drawings, built as strings from the game state.
 const INK = { black: '#17181a', white: '#f3f0e4', red: '#d5342b', bare: '#d08a45' };
+const SHEATH = { '14-2': '#f3f0e4', '14-3': '#8cc4ee' };
 const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 640', M: '0 0 760 640', T: '0 0 760 640' };
 
 const text = (x, y, str, size = 16, fill = '#d9dce1', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${fill}">${str}</text>`;
@@ -62,8 +63,8 @@ function stairs(s, ui) {
     <rect y="580" width="1000" height="60" fill="${under}"/><path d="M0 580H330" stroke="${edge}" stroke-width="6"/>${treads}<rect x="764" y="296" width="236" height="12" fill="${edge}"/>
     <path d="M330 440L770 160" stroke="${edge}" stroke-width="12" stroke-linecap="round"/><path d="M340 434V552M550 300V414M758 168V300" stroke="${edge}" stroke-width="7"/>
     ${s.four ? chair(on, wallLow, edge) : ''}
-    ${wallRun(s, ui)}
     ${on ? '<circle cx="560" cy="82" r="330" fill="url(#glow)"/>' : ''}
+    ${wallRun(s, ui)}
     <path d="M560 22V52" stroke="#1d1e22" stroke-width="6"/><path d="M528 74Q560 32 592 74Z" fill="#2b2c31"/><circle cx="560" cy="84" r="20" fill="${on ? '#fff8d8' : '#77797f'}" stroke="#2b2c31" stroke-width="2"/>
     ${text(560, 134, on ? 'LIGHT IS ON' : 'LIGHT IS OFF', 18, on ? '#2b2008' : '#fff')}
     <rect x="50" y="330" width="110" height="170" rx="5" fill="#5b6068" stroke="#2a2d32" stroke-width="5"/>${text(105, 420, 'PANEL', 18, '#fff')}
@@ -83,9 +84,9 @@ function chair(on, wall, edge) {
     <rect x="576" y="546" width="108" height="24" rx="6" fill="${dark}"/><rect x="600" y="512" width="80" height="13" rx="6" fill="${dark}"/><path d="M668 522v28" stroke="${dark}" stroke-width="11"/>`;
 }
 
-// The cables inside the wall. With the wall "opened", live conductors glow.
+// The cables inside the wall: dashed lines with their type, or, with the wall
+// "opened", every conductor, where the live ones glow.
 function wallRun(s, ui) {
-  if (!ui.xray) return '';
   const run = {
     F: [['F.h', -9], ['F.n', 0], ['F.g', 9]],
     R: [['R.h', -17], ['R.r', -6], ['R.n', 5], ['R.g', 16]],
@@ -98,11 +99,24 @@ function wallRun(s, ui) {
     R: (o) => s.four ? `M281 ${400 + o}H${310 - o}V${462 + o}H702` : `M281 ${400 + o}H305L706 ${145 + o}H834`,
     L: (o) => `M886 ${130 + o}H${945 - o}V${42 - o}H560`,
   };
+  const type = (c) => (c === 'R' || c === 'U' ? '14-3' : '14-2');
+  const tagAt = { F: [194, 400], R: s.four ? [450, 462] : [505, 272], U: [790, 250], L: [730, 42] };
+  const tags = Object.keys(run).map((c) => {
+    const [x, y] = tagAt[c];
+    return `<rect x="${x - 25}" y="${y - 13}" width="50" height="26" rx="4" fill="#17181c" stroke="${SHEATH[type(c)]}" stroke-width="2"/>${text(x, y + 6, type(c), 18, SHEATH[type(c)])}`;
+  }).join('');
+  const legend = (body) => `<g><rect x="180" y="592" width="610" height="36" rx="4" fill="#17181c"/>${body}</g>`;
+
+  if (!ui.xray) {
+    return Object.keys(run).map((c) => `<path d="${path[c](0)}" fill="none" stroke="#17181c" stroke-opacity=".55" stroke-width="11" stroke-dasharray="16 9"/><path d="${path[c](0)}" fill="none" stroke="${SHEATH[type(c)]}" stroke-width="6" stroke-dasharray="16 9"/>`).join('') + tags
+      + legend(`<path d="M194 610H235" stroke="#fff" stroke-width="6" stroke-dasharray="16 9"/>${text(248, 616, 'Cable in the wall.  14-2 = black, white, bare.  14-3 = the same plus red.', 18, '#fff', 'start')}`);
+  }
   return Object.entries(run).map(([c, list]) => list.map(([w, o]) => {
     const live = Engine.isHot(s, `${w}@0`);
     const d = path[c](o);
     return `${live ? `<path d="${d}" fill="none" stroke="#ffd21f" stroke-width="11" stroke-linejoin="round"/>` : `<path d="${d}" fill="none" stroke="#777b83" stroke-width="7"/>`}<path d="${d}" fill="none" stroke="${INK[Engine.WIRES[w].color]}" stroke-width="4"/>`;
-  }).join('')).join('') + `<g><rect x="332" y="592" width="386" height="36" rx="4" fill="#17181c"/><path d="M346 610H386" stroke="#ffd21f" stroke-width="11"/><path d="M346 610H386" stroke="#17181a" stroke-width="4"/>${text(398, 616, 'Yellow glow = this wire is live right now', 18, '#fff', 'start')}</g>`;
+  }).join('')).join('') + tags
+    + legend(`<path d="M194 610H235" stroke="#ffd21f" stroke-width="11"/><path d="M194 610H235" stroke="#17181a" stroke-width="4"/>${text(248, 616, 'Yellow glow = this wire is live right now', 18, '#fff', 'start')}`);
 }
 
 // ---------- power panel, from Dead Circuit, with its cover left on ----------
@@ -141,9 +155,9 @@ const cableSide = (s, box, cable) => ({
   T: { [s.four ? 'U' : 'R']: 'bottom', L: 'top' },
 }[box][cable]);
 const cableLabel = (s, box, cable) => {
-  if (cable === 'F') return '14/2 cable from the panel';
-  if (cable === 'L') return '14/2 cable to the light';
-  return `14/3 cable, ${{ B: s.four ? 'to the chair box' : 'to the top box', M: cable === 'R' ? 'from the bottom box' : 'to the top box', T: s.four ? 'from the chair box' : 'from the bottom box' }[box]}`;
+  if (cable === 'F') return '14-2 cable from the panel';
+  if (cable === 'L') return '14-2 cable to the light';
+  return `14-3 cable, ${{ B: s.four ? 'to the chair box' : 'to the top box', M: cable === 'R' ? 'from the bottom box' : 'to the top box', T: s.four ? 'from the chair box' : 'from the bottom box' }[box]}`;
 };
 
 function termPos(box, kind) {
@@ -200,7 +214,7 @@ function boxView(box) {
       const [x, y] = termPos(box, k);
       return hot('circle', `data-term="${box}.${k}"`, k, SCREW_NAME[k], `cx="${x}" cy="${y}" r="28"`);
     }).join('') : '';
-    const cable = (c, top) => `<rect x="308" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${c === 'R' || c === 'U' ? '#7fb2d9' : '#eeeadc'}" stroke="#23252a" stroke-width="2"/>${text(366, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
+    const cable = (c, top) => `<rect x="308" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${SHEATH[c === 'R' || c === 'U' ? '14-3' : '14-2']}" stroke="#23252a" stroke-width="2"/>${text(366, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
     const [topC, botC] = { B: ['R', 'F'], M: ['U', 'R'], T: ['L', s.four ? 'U' : 'R'] }[box];
     const legend = (box === 'M' ? [['A1', 'One cable'], ['B1', 'Other cable'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
     const side = s.placed[box] ? `${text(690, 180, 'SCREWS', 18, '#a9adb5')}${legend}`
