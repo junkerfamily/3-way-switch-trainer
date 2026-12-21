@@ -3,13 +3,34 @@ const svg = $('scene');
 const E = Engine;
 
 let s, view, tool, guide = true, xray, drag, showReview, finished;
+let demo = null; // while the finished job is on show: the player's own work, to go back to
+
+const progress = () => ({ s, view, tool, guide, xray, showReview, finished });
+
+// Just-Do-It: show the finished job, then put the player's own work back.
+function toggleDemo() {
+  E.drop(s);
+  if (demo) {
+    ({ s, view, tool, guide, xray, showReview, finished } = demo);
+    demo = null;
+  } else {
+    demo = progress();
+    s = E.solved(s.lesson);
+    view = 'stairs';
+    tool = 'hand';
+    xray = finished = true;
+    showReview = false;
+  }
+  say('');
+  render();
+}
 
 // Each lesson keeps its own progress while you look at the other one.
 const saved = {};
 function openLesson(which) {
-  if (s) { E.drop(s); saved[s.lesson] = { s, view, tool, guide, xray, showReview, finished }; }
+  if (s) { E.drop(s); saved[s.lesson] = { ...progress(), demo }; }
   if (saved[which]) {
-    ({ s, view, tool, guide, xray, showReview, finished } = saved[which]);
+    ({ s, view, tool, guide, xray, showReview, finished, demo } = saved[which]);
     say('');
     render();
   } else reset(true, which);
@@ -21,7 +42,7 @@ function reset(guided, which = s.lesson) {
   view = 'stairs';
   tool = 'hand';
   xray = showReview = finished = false;
-  drag = null;
+  drag = demo = null;
   say('');
   render();
 }
@@ -140,7 +161,8 @@ function lesson() {
       : s.lesson === 'loop' ? 'Some flips don\'t change the light. The usual cause is an <b>out wire and a back wire</b> sharing one color of screw at the 4-way.'
       : s.four ? 'Some flips don\'t change the light. The usual cause is a cable whose two travelers are on <b>different colors of screw</b> at the 4-way.'
       : 'That isn\'t working as a 3-way: some flips don\'t change the light. The usual cause is a <b>traveler and the common swapped</b>.'}</p><p>Turn the breaker off, prove it dead, and use <b>Check my wiring</b>.</p>` };
-    default: return { html: '<p><b>Done.</b> Flip the switches as much as you like, or practice again.</p>', again: true };
+    default: if (demo) return { html: `<p><b>This is the finished job.</b> Flip any switch and the light changes. The yellow glow shows which wires are live.</p><p>Open a box to see how it's wired. When you're ready to try, press <b>Back to wiring</b>.</p>` };
+      return { html: '<p><b>Done.</b> Flip the switches as much as you like, or practice again.</p>', again: true };
   }
 }
 
@@ -181,6 +203,8 @@ function render() {
   $('xray').hidden = view !== 'stairs' || !s.boxes.every((b) => E.attached(s, b));
   $('xray').classList.toggle('on', xray);
   $('xray').setAttribute('aria-pressed', xray);
+  $('demo').textContent = demo ? 'Back to wiring' : 'Just-Do-It';
+  $('demo').classList.toggle('on', !!demo);
   $('guide').textContent = `Guide: ${guide ? 'on' : 'off'}`;
   $('guide').setAttribute('aria-pressed', guide);
 
@@ -320,6 +344,7 @@ function go(v) {
 document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => go(b.dataset.view); });
 document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => { E.drop(s); tool = b.dataset.tool; render(); }; });
 $('xray').onclick = () => { xray = !xray; render(); };
+$('demo').onclick = toggleDemo;
 $('guide').onclick = () => { guide = !guide; render(); };
 $('check').onclick = () => { showReview = !showReview; render(); };
 $('mute').onclick = () => { setMuted(!muted); $('mute').textContent = `Sound: ${muted ? 'off' : 'on'}`; $('mute').setAttribute('aria-pressed', muted); };

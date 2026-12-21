@@ -357,8 +357,26 @@ function attach(s, term) {
   return [{ type: 'screw' }];
 }
 
+// The finished job, wired by the same steps the guide teaches, with the light on.
+function solved(lesson) {
+  const s = newGame(lesson);
+  flipBreaker(s, 2);
+  testWire(s, 'F.h@1');
+  for (const b of s.boxes) if (!s.placed[b]) placeSwitch(s, b);
+  for (const b of s.boxes) {
+    for (let m; (m = nextMove(s, b));) {
+      const kinds = { TRV: ['T1', 'T2'], PA: ['A1', 'A2'], PB: ['B1', 'B2'] }[m.want] || [m.want];
+      grab(s, m.end);
+      attach(s, `${b}.${kinds.find((k) => !SCREWS[b].includes(k) || !Object.values(s.at).includes(`${b}.${k}`))}`);
+    }
+  }
+  flipBreaker(s, 2);
+  if (!lit(s)) flipSwitch(s, 'B');
+  return s;
+}
+
 return {
-  WIRES, SCREWS, nutsOf, colorOf, BOX_NAME, plan, combos, comboKey, allPlaced, allTested, boxOf, wireOf, newGame, nets, powered, isHot, lit, shorted, works, termOk, attached, nextMove, review,
+  solved, WIRES, SCREWS, nutsOf, colorOf, BOX_NAME, plan, combos, comboKey, allPlaced, allTested, boxOf, wireOf, newGame, nets, powered, isHot, lit, shorted, works, termOk, attached, nextMove, review,
   flipBreaker, flipMain, flipSwitch, testWire, grabSwitch, placeSwitch, grab, drop, attach,
 };
 })();

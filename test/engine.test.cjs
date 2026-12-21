@@ -275,3 +275,13 @@ test('one cable: from any mess, failures are explained and the guide always gets
     assert.deepEqual(E.review(s), []);
   }
 });
+
+test('Just-Do-It gives a finished, working job with the light on in every lesson', () => {
+  for (const lesson of ['3', '4', 'loop']) {
+    const s = E.solved(lesson);
+    assert(E.works(s));
+    assert.deepEqual(E.review(s), []);
+    assert(E.lit(s));
+    assert.equal(s.zaps + s.trips, 0);
+  }
+});
