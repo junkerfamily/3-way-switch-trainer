@@ -3,23 +3,33 @@
 // whatever shares a net with the panel bus.
 //
 //   panel --F (14/2)--> B: bottom box --R (14/3)--> T: top box --L (14/2)--> light
+//
+// The 4-way lesson puts a third box in the middle of the 14/3 run:
+//   B: bottom box --R (14/3)--> M: box by the chair --U (14/3)--> T: top box
 
 const Engine = (() => {
 const WIRES = {
   'F.h': { color: 'black', cable: 'F' }, 'F.n': { color: 'white', cable: 'F' }, 'F.g': { color: 'bare', cable: 'F' },
   'R.h': { color: 'black', cable: 'R' }, 'R.r': { color: 'red', cable: 'R' }, 'R.n': { color: 'white', cable: 'R' }, 'R.g': { color: 'bare', cable: 'R' },
+  'U.h': { color: 'black', cable: 'U' }, 'U.r': { color: 'red', cable: 'U' }, 'U.n': { color: 'white', cable: 'U' }, 'U.g': { color: 'bare', cable: 'U' },
   'L.h': { color: 'black', cable: 'L' }, 'L.n': { color: 'white', cable: 'L' }, 'L.g': { color: 'bare', cable: 'L' },
-  'P.B': { color: 'bare', cable: 'P' }, 'P.T': { color: 'bare', cable: 'P' },
+  'P.B': { color: 'bare', cable: 'P' }, 'P.T': { color: 'bare', cable: 'P' }, 'P.M': { color: 'bare', cable: 'P' },
 };
 // The wire ends the player can move, by box. Everything else is already connected.
-const ENDS = {
+const ENDS3 = {
   B: ['F.h@1', 'F.n@1', 'F.g@1', 'R.h@0', 'R.r@0', 'R.n@0', 'R.g@0', 'P.B@1'],
   T: ['L.h@0', 'L.n@0', 'L.g@0', 'R.h@1', 'R.r@1', 'R.n@1', 'R.g@1', 'P.T@1'],
 };
-const SCREWS = ['COM', 'T1', 'T2', 'GRN'];
+const ENDS4 = {
+  B: ENDS3.B,
+  M: ['R.h@1', 'R.r@1', 'R.n@1', 'R.g@1', 'U.h@0', 'U.r@0', 'U.n@0', 'U.g@0', 'P.M@1'],
+  T: ENDS3.T.map((e) => e.replace('R.', 'U.')),
+};
+// A 4-way has two pairs of traveler screws: dark (A) and brass (B).
+const SCREWS = { B: ['COM', 'T1', 'T2', 'GRN'], T: ['COM', 'T1', 'T2', 'GRN'], M: ['A1', 'A2', 'B1', 'B2', 'GRN'] };
 const NUTS = ['NN', 'GN'];
-const BOX_NAME = { B: 'bottom', T: 'top' };
-const boxOf = (end) => (ENDS.B.includes(end) ? 'B' : 'T');
+const BOX_NAME = { B: 'bottom', M: 'chair', T: 'top' };
+const boxOf = (s, end) => s.boxes.find((b) => s.ends[b].includes(end));
 const wireOf = (end) => end.split('@')[0];
 
 // The right answer, in a sensible working order. TRV means either brass screw.
@@ -44,27 +54,58 @@ const PLAN = {
     ['R.h@1', 'TRV', 'Black from the 3-wire cable is a traveler. It goes on a brass screw.'],
     ['R.r@1', 'TRV', 'Red is the other traveler. It goes on the other brass screw.'],
   ],
+  M: [
+    ['R.g@1', 'GN', 'Bare copper from the bottom box goes in the ground wire nut.'],
+    ['U.g@0', 'GN', 'Bare copper going to the top box joins it.'],
+    ['P.M@1', 'GRN', 'The bare pigtail goes on the green screw.'],
+    ['R.n@1', 'NN', 'White from the bottom box goes in the empty wire nut. The neutral skips this switch too.'],
+    ['U.n@0', 'NN', 'White going to the top box joins it.'],
+    ['R.h@1', 'PA', 'Black from the bottom box is a traveler. It goes on one of the two dark screws.'],
+    ['R.r@1', 'PA', 'Red from the bottom box is its partner. It goes on the other dark screw. Both travelers from one cable share a color of screw.'],
+    ['U.h@0', 'PB', 'Black going to the top box goes on one of the two brass screws.'],
+    ['U.r@0', 'PB', 'Red going to the top box goes on the other brass screw.'],
+  ],
 };
 
-function newGame() {
+// The plan for this game. Either cable may use either pair on a 4-way, so follow
+// whichever way round the player has started.
+function plan(s, box) {
+  if (box === 'T' && s.four) return PLAN.T.map(([e, want, why]) => [e.replace('R.', 'U.'), want, why]);
+  if (box !== 'M') return PLAN[box];
+  const flip = (want) => ({ PA: 'PB', PB: 'PA' }[want] || want);
+  const score = (f) => PLAN.M.filter(([e, want]) => want[0] === 'P' && termOk(s.at[e], f(want))).length;
+  if (score(flip) <= score((w) => w)) return PLAN.M;
+  const swap = { dark: 'brass', brass: 'dark' };
+  return PLAN.M.map(([e, want, why]) => [e, flip(want), want[0] === 'P' ? why.replace(/dark|brass/g, (w) => swap[w]) : why]);
+}
+
+function newGame(four = false) {
+  const ends = four ? ENDS4 : ENDS3;
   const s = {
+    four, ends,
+    boxes: Object.keys(ends),
     main: true,
     breakers: {
       1: { name: 'KITCHEN', rating: 20, on: true, tripped: false },
       2: { name: 'BASEMENT LIGHTS', rating: 15, on: true, tripped: false },
       3: { name: 'FURNACE', rating: 20, on: true, tripped: false },
     },
-    placed: { B: false, T: false },
-    pos: { B: 'down', T: 'down' },
+    placed: { B: false, M: false, T: false },
+    pos: { B: 'down', M: 'down', T: 'down' },
     at: {}, // movable wire end -> terminal such as 'B.COM', or null when loose
     held: null, // a wire end, or 'SW' for a switch from the toolbox
     proved: false, // tested dead since the power was last on
-    tests: {}, // 'updown' -> was the light on
+    tests: {}, // 'updown', in box order, -> was the light on
     zaps: 0,
     trips: 0,
     shortSeen: false, // tripped, and no wire has moved since
   };
-  for (const e of [...ENDS.B, ...ENDS.T]) s.at[e] = null;
+  for (const b of s.boxes) for (const e of ends[b]) s.at[e] = null;
+  if (four) for (const b of ['B', 'T']) { // the 3-way job is already done
+    const screws = ['T1', 'T2'];
+    s.placed[b] = true;
+    for (const [e, want] of plan(s, b)) s.at[e] = `${b}.${want === 'TRV' ? screws.shift() : want}`;
+  }
   return s;
 }
 
@@ -76,8 +117,12 @@ function nets(s, pos = s.pos) {
   for (const [end, term] of Object.entries(s.at)) if (term) join(end, term);
   join('F.h@0', 'BRK2'); join('F.n@0', 'NBAR'); join('F.g@0', 'NBAR'); // bonded at the panel
   join('L.h@1', 'LAMP_H'); join('L.n@1', 'LAMP_N');
-  join('P.B@0', 'B.GN'); join('P.T@0', 'T.GN');
+  join('P.B@0', 'B.GN'); join('P.T@0', 'T.GN'); join('P.M@0', 'M.GN');
   for (const b of ['B', 'T']) if (s.placed[b]) join(`${b}.COM`, `${b}.${pos[b] === 'up' ? 'T1' : 'T2'}`);
+  if (s.placed.M) { // straight through, or crossed over
+    join('M.A1', pos.M === 'up' ? 'M.B1' : 'M.B2');
+    join('M.A2', pos.M === 'up' ? 'M.B2' : 'M.B1');
+  }
   return find;
 }
 
@@ -101,36 +146,45 @@ function litAt(s, pos) {
 const lit = (s) => powered(s) && litAt(s, s.pos);
 const shorted = (s, pos = s.pos) => { const f = nets(s, pos); return f('BRK2') === f('NBAR'); };
 
-// A proper 3-way pair: either switch, flipped from any position, changes the light.
+// Every combination of switch positions, ordered so that each is one flip from the last.
+const combos = (s) => Array.from({ length: 2 ** s.boxes.length }, (_, i) => {
+  const gray = i ^ (i >> 1);
+  return Object.fromEntries(s.boxes.map((b, k) => [b, (gray >> k) & 1 ? 'up' : 'down']));
+});
+const comboKey = (s, pos) => s.boxes.map((b) => pos[b]).join('');
+const allPlaced = (s) => s.boxes.every((b) => s.placed[b]);
+const allTested = (s) => Object.keys(s.tests).length === 2 ** s.boxes.length;
+
+// Working means any switch, flipped from any position, changes the light.
 function works(s) {
-  if (!s.placed.B || !s.placed.T) return false;
-  const at = (B, T) => !shorted(s, { B, T }) && litAt(s, { B, T });
-  const uu = at('up', 'up'), dd = at('down', 'down'), ud = at('up', 'down'), du = at('down', 'up');
-  return uu === dd && ud === du && uu !== ud;
+  if (!allPlaced(s)) return false;
+  const at = (pos) => !shorted(s, pos) && litAt(s, pos);
+  return combos(s).every((pos) => s.boxes.every((b) => at(pos) !== at({ ...pos, [b]: pos[b] === 'up' ? 'down' : 'up' })));
 }
 
-const termOk = (term, want) => !!term && (want === 'TRV' ? /\.T[12]$/.test(term) : term.endsWith(`.${want}`));
-const attached = (s, box) => s.placed[box] && ENDS[box].every((e) => s.at[e]);
+const termOk = (term, want) => !!term && (want === 'TRV' ? /\.T[12]$/.test(term) : want === 'PA' ? /\.A[12]$/.test(term) : want === 'PB' ? /\.B[12]$/.test(term) : term.endsWith(`.${want}`));
+const attached = (s, box) => s.placed[box] && s.ends[box].every((e) => s.at[e]);
 
 // First wire in the box that is missing or misplaced, or null when the box is right.
 function nextMove(s, box) {
-  for (const [end, want, why] of PLAN[box]) if (!termOk(s.at[end], want)) return { end, want, why };
+  for (const [end, want, why] of plan(s, box)) if (!termOk(s.at[end], want)) return { end, want, why };
   return null;
 }
 
 // What a teacher would write up, most important first.
 function review(s) {
   const out = [];
-  const plain = { COM: 'the black common screw', TRV: 'a brass screw', GRN: 'the green screw', NN: 'the neutral wire nut', GN: 'the ground wire nut' };
-  const from = { F: 'from the panel', R: 'in the 3-wire cable', L: 'going to the light', P: 'pigtail' };
-  for (const box of ['B', 'T']) {
+  const plain = { COM: 'the black common screw', TRV: 'a brass screw', PA: 'a dark screw', PB: 'a brass screw', GRN: 'the green screw', NN: 'the neutral wire nut', GN: 'the ground wire nut' };
+  const from = { F: 'from the panel', R: 'in the 3-wire cable', U: 'in the 3-wire cable', L: 'going to the light', P: 'pigtail' };
+  for (const box of s.boxes) {
+    const src = box === 'M' ? { ...from, R: 'from the bottom box', U: 'going to the top box' } : from;
     if (!s.placed[box]) { out.push({ box, end: null, text: `The ${BOX_NAME[box]} box has no switch yet.` }); continue; }
-    const bad = PLAN[box].filter(([e, want]) => !termOk(s.at[e], want));
-    const byImportance = { COM: 0, TRV: 1, NN: 2, GN: 3, GRN: 4 };
+    const bad = plan(s, box).filter(([e, want]) => !termOk(s.at[e], want));
+    const byImportance = { COM: 0, TRV: 1, PA: 1, PB: 1, NN: 2, GN: 3, GRN: 4 };
     bad.sort((a, b) => byImportance[a[1]] - byImportance[b[1]]);
     for (const [end, want] of bad) {
       const w = WIRES[wireOf(end)];
-      out.push({ box, end, text: `${box === 'B' ? 'Bottom' : 'Top'} box: the ${w.color} wire ${from[w.cable]} ${s.at[end] ? 'belongs on' : 'is loose. It goes on'} ${plain[want]}.` });
+      out.push({ box, end, text: `${{ B: 'Bottom', M: 'Chair', T: 'Top' }[box]} box: the ${w.color} wire ${src[w.cable]} ${s.at[end] ? 'belongs on' : 'is loose. It goes on'} ${plain[want]}.` });
     }
   }
   return out;
@@ -148,7 +202,7 @@ function settle(s, ev) {
     s.shortSeen = true;
     ev.push({ type: 'trip' }, say('BANG. The breaker tripped: the hot wire is touching neutral or ground somewhere.', 'bad'));
   }
-  if (powered(s) && s.placed.B && s.placed.T) s.tests[s.pos.B + s.pos.T] = lit(s);
+  if (powered(s) && allPlaced(s)) s.tests[comboKey(s, s.pos)] = lit(s);
   return ev;
 }
 
@@ -160,7 +214,7 @@ function zap(s, what) {
 
 // Is it safe to put hands in this box? Returns blocking events, or null.
 function unsafe(s, box) {
-  if (ENDS[box].some((e) => isHot(s, e))) return zap(s, 'You put your fingers in a live box.');
+  if (s.ends[box].some((e) => isHot(s, e))) return zap(s, 'You put your fingers in a live box.');
   if (powered(s)) return [say('The Basement Lights breaker is on. Turn it off before you touch any wires.', 'bad')];
   if (!s.proved) return [say('The power should be off, but you haven\'t proved it. In the bottom box, put the voltage tester on the black wire from the panel.', 'bad')];
   return null;
@@ -197,7 +251,7 @@ function testWire(s, end) {
     s.proved = true;
     return [{ type: 'quiet' }, say('Silent. The wire from the panel is dead, so it is safe to work.', 'good')];
   }
-  return [{ type: 'quiet' }, say(end.startsWith('F.h') ? 'Silent.' : 'Silent, but this isn\'t the wire that brings the power in. Test the black wire from the panel, in the bottom box.')];
+  return [{ type: 'quiet' }, say(end.startsWith('F.h') ? 'Silent.' : 'Silent, but don\'t trust that. A traveler goes quiet whenever its switch is set the other way, and this isn\'t the wire that brings the power in. Test the black wire from the panel, in the bottom box.')];
 }
 
 function grabSwitch(s) {
@@ -215,7 +269,7 @@ function placeSwitch(s, box) {
 }
 
 function grab(s, end) {
-  const no = unsafe(s, boxOf(end));
+  const no = unsafe(s, boxOf(s, end));
   if (no) return no;
   s.held = end;
   if (s.at[end]) { s.at[end] = null; s.tests = {}; s.shortSeen = false; return [{ type: 'click' }]; }
@@ -226,9 +280,9 @@ function drop(s) { s.held = null; return []; }
 function attach(s, term) {
   const end = s.held;
   s.held = null;
-  if (!end || end === 'SW' || term[0] !== boxOf(end)) return [];
+  if (!end || end === 'SW' || term[0] !== boxOf(s, end)) return [];
   const kind = term.slice(2);
-  if (SCREWS.includes(kind)) {
+  if (SCREWS[term[0]].includes(kind)) {
     if (!s.placed[term[0]]) return [say('Put the switch in the box first.')];
     if (Object.values(s.at).includes(term)) return [say('That screw already has a wire. One wire per screw.', 'bad')];
   }
@@ -239,7 +293,7 @@ function attach(s, term) {
 }
 
 return {
-  WIRES, ENDS, SCREWS, NUTS, PLAN, BOX_NAME, boxOf, wireOf, newGame, nets, powered, isHot, lit, shorted, works, termOk, attached, nextMove, review,
+  WIRES, SCREWS, NUTS, BOX_NAME, plan, combos, comboKey, allPlaced, allTested, boxOf, wireOf, newGame, nets, powered, isHot, lit, shorted, works, termOk, attached, nextMove, review,
   flipBreaker, flipMain, flipSwitch, testWire, grabSwitch, placeSwitch, grab, drop, attach,
 };
 })();

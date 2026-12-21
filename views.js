@@ -1,6 +1,6 @@
 // SVG drawings, built as strings from the game state.
 const INK = { black: '#17181a', white: '#f3f0e4', red: '#d5342b', bare: '#d08a45' };
-const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 640', T: '0 0 760 640' };
+const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 640', M: '0 0 760 640', T: '0 0 760 640' };
 
 const text = (x, y, str, size = 16, fill = '#d9dce1', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${fill}">${str}</text>`;
 const hot = (shape, attrs, key, aria, geo) => `<${shape} class="hit" tabindex="0" role="button" data-key="${key}" aria-label="${aria}" ${attrs} ${geo}/>`;
@@ -8,15 +8,16 @@ const hot = (shape, attrs, key, aria, geo) => `<${shape} class="hit" tabindex="0
 // A switch drawn around 0,0. layout says where each screw sits: brands differ.
 const SWITCH = {
   B: { T1: [-85, -80], T2: [85, -80], COM: [-85, 50], GRN: [85, 110] },
+  M: { B1: [-85, -80], B2: [85, -80], A1: [-85, 50], A2: [85, 50], GRN: [85, 110] },
   T: { COM: [-85, -80], T1: [85, -80], T2: [85, 10], GRN: [85, 110] },
 };
-const SCREW_INK = { COM: '#2b2a2c', T1: '#d9b04a', T2: '#d9b04a', GRN: '#3f9e5b' };
-const SCREW_NAME = { COM: 'black common screw', T1: 'brass traveler screw', T2: 'brass traveler screw', GRN: 'green ground screw' };
+const SCREW_INK = { COM: '#2b2a2c', T1: '#d9b04a', T2: '#d9b04a', GRN: '#3f9e5b', A1: '#2b2a2c', A2: '#2b2a2c', B1: '#d9b04a', B2: '#d9b04a' };
+const SCREW_NAME = { COM: 'black common screw', T1: 'brass traveler screw', T2: 'brass traveler screw', GRN: 'green ground screw', A1: 'dark traveler screw', A2: 'dark traveler screw', B1: 'brass traveler screw', B2: 'brass traveler screw' };
 
 function switchArt(box, pos = 'down') {
   const screws = Object.entries(SWITCH[box]).map(([k, [x, y]]) =>
     `<rect x="${x < 0 ? x : x - 32}" y="${y - 11}" width="32" height="22" fill="${k === 'GRN' ? '#8f959d' : '#b99a4c'}"/>
-     <circle cx="${x}" cy="${y}" r="17" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/><path d="M${x - 9} ${y + 6}L${x + 9} ${y - 6}" stroke="${k === 'COM' ? '#8b8f96' : '#23252a'}" stroke-width="4"/>`).join('');
+     <circle cx="${x}" cy="${y}" r="17" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/><path d="M${x - 9} ${y + 6}L${x + 9} ${y - 6}" stroke="${SCREW_INK[k] === '#2b2a2c' ? '#8b8f96' : '#23252a'}" stroke-width="4"/>`).join('');
   return `<rect x="-34" y="-180" width="68" height="360" rx="8" fill="#a7adb5" stroke="#4c5057" stroke-width="2"/>
     <circle cx="0" cy="-160" r="7" fill="#4c5057"/><circle cx="0" cy="160" r="7" fill="#4c5057"/>
     ${screws}<rect x="-62" y="-130" width="124" height="260" rx="8" fill="#ece7d8" stroke="#8e8a7c" stroke-width="2"/>
@@ -28,7 +29,7 @@ const miniSwitch = (x, y, pos) => `<rect x="${x - 26}" y="${y - 40}" width="52" 
   <rect x="${x - 8}" y="${y - 20}" width="16" height="40" rx="2" fill="#cfc9b8"/><rect x="${x - 6}" y="${pos === 'up' ? y - 24 : y}" width="12" height="24" rx="3" fill="#fff" stroke="#6d6a5f" stroke-width="1.5"/>`;
 
 // ---------- stairs ----------
-const SCENE_BOX = { B: [255, 400], T: [860, 130] };
+const SCENE_BOX = { B: [255, 400], M: [728, 462], T: [860, 130] };
 
 function stairs(s, ui) {
   const on = Engine.lit(s);
@@ -39,7 +40,7 @@ function stairs(s, ui) {
   const treads = Array.from({ length: 10 }, (_, i) => `<rect x="${324 + i * 44}" y="${548 - i * 28}" width="54" height="9" rx="2" fill="${edge}"/>`).join('');
   const box = (b) => {
     const [x, y] = SCENE_BOX[b];
-    const name = b === 'B' ? 'BOTTOM' : 'TOP';
+    const name = { B: 'BOTTOM', M: 'CHAIR', T: 'TOP' }[b];
     if (!s.placed[b]) return `<rect x="${x - 28}" y="${y - 42}" width="56" height="84" rx="5" fill="#2f6ca3" stroke="#18395a" stroke-width="4"/>
       <path d="M${x - 12} ${y - 38}q-4 30 4 40M${x + 4} ${y - 38}q8 26 0 44" fill="none" stroke="#17181a" stroke-width="4"/><path d="M${x - 3} ${y + 38}q-6-20 2-30" fill="none" stroke="#f3f0e4" stroke-width="4"/>
       ${text(x, y - 54, `${name} BOX`, 17, on ? '#2b2008' : '#fff')}${hot('rect', `data-view="${b}"`, `v${b}`, `Open the ${name.toLowerCase()} box`, `x="${x - 40}" y="${y - 70}" width="80" height="124"`)}`;
@@ -48,18 +49,19 @@ function stairs(s, ui) {
       <rect x="${x - 40}" y="${y + 50}" width="80" height="30" rx="4" fill="#17181c" stroke="#8d9097"/>${text(x, y + 71, 'Open box', 17)}
       ${hot('rect', `data-view="${b}"`, `v${b}`, `Open the ${name.toLowerCase()} box`, `x="${x - 44}" y="${y + 46}" width="88" height="40"`)}`;
   };
-  const left = ['B', 'T'].filter((b) => !s.placed[b]).length;
+  const left = s.boxes.filter((b) => !s.placed[b]).length;
   const tools = left ? `<rect x="815" y="400" width="165" height="200" rx="6" fill="#6b2620" stroke="#2f0f0c" stroke-width="4"/><path d="M860 400v-18h75v18" fill="none" stroke="#2f0f0c" stroke-width="8"/>
     ${text(897, 428, 'TOOLBOX', 17, '#fff')}${Array.from({ length: left }, (_, i) => miniSwitch(left === 1 ? 897 : 862 + i * 70, 488, 'down')).join('')}
-    ${text(897, 560, left === 2 ? '3-way switches' : '3-way switch', 17, '#fff')}${text(897, 582, 'Drag one to each box', 15, '#fff')}
-    ${hot('rect', 'data-sw="1"', 'sw', 'Pick up a 3-way switch', 'x="815" y="395" width="165" height="205"')}` : '';
-  const pick = ui.target === 'boxes' ? ['B', 'T'].filter((b) => !s.placed[b]).map((b) => `<rect class="pulse" x="${SCENE_BOX[b][0] - 36}" y="${SCENE_BOX[b][1] - 50}" width="72" height="100" rx="8"/>`).join('') : '';
+    ${text(897, 560, s.four ? '4-way switch' : left === 2 ? '3-way switches' : '3-way switch', 17, '#fff')}${text(897, 582, s.four ? 'Drag it to the chair box' : 'Drag one to each box', 15, '#fff')}
+    ${hot('rect', 'data-sw="1"', 'sw', `Pick up a ${s.four ? 4 : 3}-way switch`, 'x="815" y="395" width="165" height="205"')}` : '';
+  const pick = ui.target === 'boxes' ? s.boxes.filter((b) => !s.placed[b]).map((b) => `<rect class="pulse" x="${SCENE_BOX[b][0] - 36}" y="${SCENE_BOX[b][1] - 50}" width="72" height="100" rx="8"/>`).join('') : '';
   return `<defs><radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".25" stop-color="#ffe9a3" stop-opacity=".45"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>
     <rect width="1000" height="640" fill="${wall}"/><path d="M0 470H300L760 200H1000V640H0Z" fill="${wallLow}" opacity=".5"/>
     <rect width="1000" height="22" fill="${under}"/>
     <path d="${steps}V640H330Z" fill="${wood}"/><path d="M770 300H1000V640H770Z" fill="${under}"/>
     <rect y="580" width="1000" height="60" fill="${under}"/><path d="M0 580H330" stroke="${edge}" stroke-width="6"/>${treads}<rect x="764" y="296" width="236" height="12" fill="${edge}"/>
     <path d="M330 440L770 160" stroke="${edge}" stroke-width="12" stroke-linecap="round"/><path d="M340 434V552M550 300V414M758 168V300" stroke="${edge}" stroke-width="7"/>
+    ${s.four ? chair(on, wallLow, edge) : ''}
     ${wallRun(s, ui)}
     ${on ? '<circle cx="560" cy="82" r="330" fill="url(#glow)"/>' : ''}
     <path d="M560 22V52" stroke="#1d1e22" stroke-width="6"/><path d="M528 74Q560 32 592 74Z" fill="#2b2c31"/><circle cx="560" cy="84" r="20" fill="${on ? '#fff8d8' : '#77797f'}" stroke="#2b2c31" stroke-width="2"/>
@@ -67,9 +69,18 @@ function stairs(s, ui) {
     <rect x="50" y="330" width="110" height="170" rx="5" fill="#5b6068" stroke="#2a2d32" stroke-width="5"/>${text(105, 420, 'PANEL', 18, '#fff')}
     ${hot('rect', 'data-view="panel"', 'vp', 'Open the power panel', 'x="50" y="330" width="110" height="170"')}
     ${ui.target === 'panel' ? '<rect class="pulse" x="42" y="322" width="126" height="186" rx="8"/>' : ''}
-    ${box('B')}${box('T')}${tools}${pick}
-    ${ui.target === 'B' || ui.target === 'T' ? `<rect class="pulse" x="${SCENE_BOX[ui.target][0] - 46}" y="${SCENE_BOX[ui.target][1] + (s.placed[ui.target] ? 44 : -74)}" width="92" height="${s.placed[ui.target] ? 44 : 130}" rx="8"/>` : ''}
+    ${s.boxes.map(box).join('')}${tools}${pick}
+    ${SCENE_BOX[ui.target] ? `<rect class="pulse" x="${SCENE_BOX[ui.target][0] - 46}" y="${SCENE_BOX[ui.target][1] + (s.placed[ui.target] ? 44 : -74)}" width="92" height="${s.placed[ui.target] ? 44 : 130}" rx="8"/>` : ''}
     ${ui.drag ? miniSwitch(ui.drag.x, ui.drag.y, 'down') : ''}`;
+}
+
+// The nook under the stairs, with somewhere to sit.
+function chair(on, wall, edge) {
+  const seat = on ? '#3f7d78' : '#2c4d4b', dark = on ? '#2f625e' : '#213b39';
+  return `<path d="M401 580L770 345V580Z" fill="${wall}"/><path d="M401 580L770 345" stroke="${edge}" stroke-width="5"/>
+    <path d="M588 566v14M668 566v14" stroke="${edge}" stroke-width="9"/>
+    <path d="M572 500q0-14 15-14h14q14 0 14 14v66h-43z" fill="${dark}"/><rect x="584" y="528" width="98" height="24" rx="9" fill="${seat}"/>
+    <rect x="576" y="546" width="108" height="24" rx="6" fill="${dark}"/><rect x="600" y="512" width="80" height="13" rx="6" fill="${dark}"/><path d="M668 522v28" stroke="${dark}" stroke-width="11"/>`;
 }
 
 // The cables inside the wall. With the wall "opened", live conductors glow.
@@ -78,11 +89,13 @@ function wallRun(s, ui) {
   const run = {
     F: [['F.h', -9], ['F.n', 0], ['F.g', 9]],
     R: [['R.h', -17], ['R.r', -6], ['R.n', 5], ['R.g', 16]],
+    ...(s.four ? { U: [['U.h', -17], ['U.r', -6], ['U.n', 5], ['U.g', 16]] } : {}),
     L: [['L.h', -9], ['L.n', 0], ['L.g', 9]],
   };
   const path = {
     F: (o) => `M160 ${400 + o}H229`,
-    R: (o) => `M281 ${400 + o}H305L706 ${145 + o}H834`,
+    U: (o) => `M754 ${462 + o}H${790 + o}V${130 + o}H834`,
+    R: (o) => s.four ? `M281 ${400 + o}H${310 - o}V${462 + o}H702` : `M281 ${400 + o}H305L706 ${145 + o}H834`,
     L: (o) => `M886 ${130 + o}H${945 - o}V${42 - o}H560`,
   };
   return Object.entries(run).map(([c, list]) => list.map(([w, o]) => {
@@ -122,8 +135,16 @@ const REST = {
   top: { black: [140, 150], red: [230, 128], white: [430, 128], bare: [525, 150] },
   bottom: { black: [140, 520], red: [230, 545], white: [430, 545], bare: [530, 535] },
 };
-const SIDE = { B: { F: 'bottom', R: 'top' }, T: { R: 'bottom', L: 'top' } };
-const CABLE_LABEL = { F: '14/2 cable from the panel', L: '14/2 cable to the light', RB: '14/3 cable, to the top box', RT: '14/3 cable, from the bottom box' };
+const cableSide = (s, box, cable) => ({
+  B: { F: 'bottom', R: 'top' },
+  M: { R: 'bottom', U: 'top' },
+  T: { [s.four ? 'U' : 'R']: 'bottom', L: 'top' },
+}[box][cable]);
+const cableLabel = (s, box, cable) => {
+  if (cable === 'F') return '14/2 cable from the panel';
+  if (cable === 'L') return '14/2 cable to the light';
+  return `14/3 cable, ${{ B: s.four ? 'to the chair box' : 'to the top box', M: cable === 'R' ? 'from the bottom box' : 'to the top box', T: s.four ? 'from the chair box' : 'from the bottom box' }[box]}`;
+};
 
 function termPos(box, kind) {
   if (NUT_POS[kind]) return NUT_POS[kind];
@@ -138,21 +159,21 @@ function endPos(s, ui, box, end) {
     const kind = term.slice(2);
     const [x, y] = termPos(box, kind);
     if (!NUT_POS[kind]) return [x, y];
-    const n = Engine.ENDS[box].filter((e) => s.at[e] === term).indexOf(end);
+    const n = s.ends[box].filter((e) => s.at[e] === term).indexOf(end);
     return [x + NUT_LAND[n][0], y + NUT_LAND[n][1]];
   }
   const w = Engine.WIRES[Engine.wireOf(end)];
-  return w.cable === 'P' ? [575, 455] : REST[SIDE[box][w.cable]][w.color];
+  return w.cable === 'P' ? [575, 455] : REST[cableSide(s, box, w.cable)][w.color];
 }
 
 function boxView(box) {
   return (s, ui) => {
     let lines = '', tips = '';
-    for (const end of Engine.ENDS[box]) {
+    for (const end of s.ends[box]) {
       const w = Engine.WIRES[Engine.wireOf(end)];
       const [x, y] = endPos(s, ui, box, end);
       const kind = s.at[end]?.slice(2);
-      const top = SIDE[box][w.cable] === 'top';
+      const top = cableSide(s, box, w.cable) === 'top';
       let d;
       if (w.cable === 'P') d = `M540 372C540 ${Math.max(y, 400)} ${(x + 540) / 2} ${y + 30} ${x} ${y}`;
       else {
@@ -166,7 +187,7 @@ function boxView(box) {
       tips += `<circle cx="${x}" cy="${y}" r="13" fill="${INK[w.color]}" stroke="${held ? '#ffd21f' : w.color === 'black' ? '#cfd6de' : '#0b1a28'}" stroke-width="${held ? 5 : 2}"/><circle cx="${x}" cy="${y}" r="5.5" fill="#d08a45" stroke="#0b1a28"/>
         ${wrong ? `<circle cx="${x}" cy="${y}" r="23" fill="none" stroke="#ff8066" stroke-width="5" stroke-dasharray="7 5"/>` : ''}
         ${ui.pulseEnd === end || held ? `<circle class="pulse" cx="${x}" cy="${y}" r="22"/>` : ''}
-        ${hot('circle', `data-end="${end}"`, end, `${w.color} wire, ${w.cable === 'P' ? 'ground pigtail' : CABLE_LABEL[w.cable === 'R' ? `R${box}` : w.cable]}${kind ? ', connected' : ', loose'}`, `cx="${x}" cy="${y}" r="26"`)}`;
+        ${hot('circle', `data-end="${end}"`, end, `${w.color} wire, ${w.cable === 'P' ? 'ground pigtail' : cableLabel(s, box, w.cable)}${kind ? ', connected' : ', loose'}`, `cx="${x}" cy="${y}" r="26"`)}`;
     }
     const nut = (k) => {
       const [x, y] = NUT_POS[k];
@@ -179,11 +200,11 @@ function boxView(box) {
       const [x, y] = termPos(box, k);
       return hot('circle', `data-term="${box}.${k}"`, k, SCREW_NAME[k], `cx="${x}" cy="${y}" r="28"`);
     }).join('') : '';
-    const cable = (c, top) => `<rect x="308" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${c === 'R' ? '#7fb2d9' : '#eeeadc'}" stroke="#23252a" stroke-width="2"/>${text(366, top ? 32 : 630, CABLE_LABEL[c === 'R' ? `R${box}` : c], 19, '#fff', 'start')}`;
-    const [topC, botC] = box === 'B' ? ['R', 'F'] : ['L', 'R'];
-    const legend = [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']].map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
+    const cable = (c, top) => `<rect x="308" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${c === 'R' || c === 'U' ? '#7fb2d9' : '#eeeadc'}" stroke="#23252a" stroke-width="2"/>${text(366, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
+    const [topC, botC] = { B: ['R', 'F'], M: ['U', 'R'], T: ['L', s.four ? 'U' : 'R'] }[box];
+    const legend = (box === 'M' ? [['A1', 'One cable'], ['B1', 'Other cable'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
     const side = s.placed[box] ? `${text(690, 180, 'SCREWS', 18, '#a9adb5')}${legend}`
-      : `<g transform="translate(690 330) scale(.62)">${switchArt(box)}</g>${text(690, 178, 'Drag me into', 17, '#fff')}${text(690, 198, 'the box', 17, '#fff')}${hot('rect', 'data-sw="1"', 'sw', 'Pick up the 3-way switch', 'x="630" y="160" width="125" height="300"')}${ui.target === 'tray' ? '<rect class="pulse" x="628" y="158" width="126" height="302" rx="8"/>' : ''}`;
+      : `<g transform="translate(690 330) scale(.62)">${switchArt(box)}</g>${text(690, 178, 'Drag me into', 17, '#fff')}${text(690, 198, 'the box', 17, '#fff')}${hot('rect', 'data-sw="1"', 'sw', `Pick up the ${box === 'M' ? 4 : 3}-way switch`, 'x="630" y="160" width="125" height="300"')}${ui.target === 'tray' ? '<rect class="pulse" x="628" y="158" width="126" height="302" rx="8"/>' : ''}`;
     const targets = ui.pulseTerms.map((k) => { const [x, y] = termPos(box, k); return NUT_POS[k] ? `<rect class="pulse" x="${x - 34}" y="${y - 45}" width="68" height="90" rx="10"/>` : `<circle class="pulse" cx="${x}" cy="${y}" r="26"/>`; }).join('');
     return `<rect width="760" height="640" fill="#3a3b40"/>
       <rect x="40" y="55" width="580" height="550" rx="16" fill="#2f6ca3" stroke="#18395a" stroke-width="12"/><rect x="62" y="77" width="536" height="506" rx="8" fill="#4d86b8"/>
@@ -196,4 +217,4 @@ function boxView(box) {
   };
 }
 
-const VIEWS = { stairs, panel, B: boxView('B'), T: boxView('T') };
+const VIEWS = { stairs, panel, B: boxView('B'), M: boxView('M'), T: boxView('T') };

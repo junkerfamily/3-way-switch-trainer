@@ -9,6 +9,9 @@ button.next:not(.on) { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--
 :focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
 header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 16px; background: #17181c; }
 h1 { margin: 0 auto 0 0; font-size: 20px; letter-spacing: .06em; color: var(--yellow); }
+#lessons { display: flex; }
+#lessons button:first-child { border-radius: 4px 0 0 4px; }
+#lessons button:last-child { border-radius: 0 4px 4px 0; }
 main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 350px; }
 #stage { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; min-width: 0; }
 nav, #tools { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -62,7 +65,7 @@ body.spark #frame { animation: spark .35s; }
 }
 @media (max-width: 480px) {
   h1 { font-size: 15px; letter-spacing: 0; }
-  header { padding: 6px 10px; gap: 6px; flex-wrap: nowrap; }
+  header { padding: 6px 10px; gap: 6px; }
   header button, nav button { padding: 6px 8px; font-size: 15px; }
   nav { gap: 5px; }
 }

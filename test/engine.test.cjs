@@ -11,11 +11,11 @@ function safe() {
   E.placeSwitch(s, 'T');
   return s;
 }
-function put(s, end, kind) { E.grab(s, end); return E.attach(s, `${E.boxOf(end)}.${kind}`); }
+function put(s, end, kind) { E.grab(s, end); return E.attach(s, `${E.boxOf(s, end)}.${kind}`); }
 function wireRight(s, swap = false) {
   for (const box of ['B', 'T']) {
     let t = swap && box === 'T' ? ['T2', 'T1'] : ['T1', 'T2'];
-    for (const [end, want] of E.PLAN[box]) put(s, end, want === 'TRV' ? t.shift() : want);
+    for (const [end, want] of E.plan(s, box)) put(s, end, want === 'TRV' ? t.shift() : want);
   }
 }
 
@@ -107,8 +107,8 @@ test('random wiring: a clean review always works, and a failure is always explai
     wireRight(s, i % 2);
     for (let k = 0; k < 1 + (i % 4); k++) {
       const box = Math.random() < 0.5 ? 'B' : 'T';
-      const end = E.ENDS[box][Math.floor(Math.random() * 8)];
-      put(s, end, [...E.SCREWS, ...E.NUTS][Math.floor(Math.random() * 6)]);
+      const end = s.ends[box][Math.floor(Math.random() * 8)];
+      put(s, end, [...E.SCREWS[box], ...E.NUTS][Math.floor(Math.random() * 6)]);
     }
     const clean = E.review(s).length === 0;
     assert.equal(clean, !E.nextMove(s, 'B') && !E.nextMove(s, 'T'));
@@ -116,4 +116,83 @@ test('random wiring: a clean review always works, and a failure is always explai
     if (E.works(s)) working++; else assert(E.review(s).length > 0);
   }
   assert(working > 0);
+});
+
+// ---------- the 4-way lesson ----------
+
+function safe4() {
+  const s = E.newGame(true);
+  E.flipBreaker(s, 2);
+  E.testWire(s, 'F.h@1');
+  E.placeSwitch(s, 'M');
+  return s;
+}
+const SPLICES = [['R.g@1', 'GN'], ['U.g@0', 'GN'], ['P.M@1', 'GRN'], ['R.n@1', 'NN'], ['U.n@0', 'NN']];
+function wireM(s, [rh, rr, uh, ur]) {
+  for (const [e, k] of [...SPLICES, ['R.h@1', rh], ['R.r@1', rr], ['U.h@0', uh], ['U.r@0', ur]]) put(s, e, k);
+}
+
+test('4-way: the new box is live until the breaker is off', () => {
+  const s = E.newGame(true);
+  assert(has(E.placeSwitch(s, 'M'), 'zap'));
+});
+
+test('4-way: works from all three places, with either cable on either pair', () => {
+  for (const w of [['A1', 'A2', 'B1', 'B2'], ['A2', 'A1', 'B1', 'B2'], ['B1', 'B2', 'A2', 'A1']]) {
+    const s = safe4();
+    wireM(s, w);
+    assert(E.works(s));
+    assert.deepEqual(E.review(s), []);
+    E.flipBreaker(s, 2);
+    for (const b of ['B', 'M', 'B', 'T', 'B', 'M', 'B']) {
+      const before = E.lit(s);
+      E.flipSwitch(s, b);
+      assert.notEqual(E.lit(s), before);
+    }
+    assert(E.allTested(s));
+  }
+});
+
+test('4-way: splitting a cable across the pairs fails and is explained', () => {
+  const s = safe4();
+  wireM(s, ['A1', 'B1', 'A2', 'B2']);
+  assert.equal(E.works(s), false);
+  assert.equal(E.review(s).length, 2);
+});
+
+test('4-way: random wiring, a clean review always works and a failure is always explained', () => {
+  for (let i = 0; i < 5000; i++) {
+    const s = safe4();
+    wireM(s, i % 2 ? ['A1', 'A2', 'B1', 'B2'] : ['B1', 'B2', 'A1', 'A2']);
+    for (let k = 0; k < i % 5; k++) {
+      const box = s.boxes[Math.floor(Math.random() * 3)];
+      const kinds = [...E.SCREWS[box], ...E.NUTS];
+      put(s, s.ends[box][Math.floor(Math.random() * s.ends[box].length)], kinds[Math.floor(Math.random() * kinds.length)]);
+    }
+    if (E.review(s).length === 0) assert(E.works(s));
+    else if (i % 5 === 0) assert.fail('untouched wiring should be clean');
+    if (!E.works(s)) assert(E.review(s).length > 0);
+  }
+});
+
+test('4-way: following the guide from any mess always reaches a clean review', () => {
+  for (let i = 0; i < 2000; i++) {
+    const s = safe4();
+    for (let k = 0; k < 8; k++) {
+      const kinds = [...E.SCREWS.M, ...E.NUTS];
+      put(s, s.ends.M[Math.floor(Math.random() * 9)], kinds[Math.floor(Math.random() * kinds.length)]);
+    }
+    let moves = 0;
+    for (let m; (m = E.nextMove(s, 'M')); moves++) {
+      assert(moves < 40, 'the guide goes in circles');
+      const kinds = { PA: ['A1', 'A2'], PB: ['B1', 'B2'] }[m.want] || [m.want];
+      const holder = (k) => (E.SCREWS.M.includes(k) ? Object.keys(s.at).find((e) => s.at[e] === `M.${k}` && e !== m.end) : null);
+      const free = kinds.find((k) => !holder(k));
+      if (free) { put(s, m.end, free); continue; }
+      const squatter = kinds.map(holder).find((e) => !E.plan(s, 'M').some(([x, want]) => x === e && want === m.want));
+      assert(squatter);
+      E.grab(s, squatter); E.drop(s);
+    }
+    assert(E.works(s));
+  }
 });
