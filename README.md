@@ -6,6 +6,8 @@ The layout taught is panel → bottom box → top box → light, with 14-2, 14-3
 
 The second lesson (`#4way` opens it directly) starts from that finished job and adds a 4-way switch in a box by the chair under the stairs, in the middle of the 14-3 run.
 
+The third lesson (`#one-cable`) does the same job without touching the 14-3 run: one 14-4 cable from the bottom box takes the travelers out to the 4-way and back.
+
 When you publish a change, raise the `?v=` number in `index.html` so browsers don't mix old and new files.
 
 - `engine.js`: the electrical simulation and the lesson's right answers, no DOM.

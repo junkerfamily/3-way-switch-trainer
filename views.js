@@ -1,6 +1,7 @@
 // SVG drawings, built as strings from the game state.
-const INK = { black: '#17181a', white: '#f3f0e4', red: '#d5342b', bare: '#d08a45' };
-const SHEATH = { '14-2': '#f3f0e4', '14-3': '#8cc4ee' };
+const INK = { black: '#17181a', white: '#f3f0e4', red: '#d5342b', bare: '#d08a45', blue: '#1b3bb0' };
+const SHEATH = { '14-2': '#f3f0e4', '14-3': '#8cc4ee', '14-4': '#cfaef0' };
+const typeOf = (cable) => ({ R: '14-3', U: '14-3', X: '14-4' }[cable] || '14-2');
 const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 640', M: '0 0 760 640', T: '0 0 760 640' };
 
 const text = (x, y, str, size = 16, fill = '#d9dce1', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${fill}">${str}</text>`;
@@ -90,17 +91,19 @@ function wallRun(s, ui) {
   const run = {
     F: [['F.h', -9], ['F.n', 0], ['F.g', 9]],
     R: [['R.h', -17], ['R.r', -6], ['R.n', 5], ['R.g', 16]],
-    ...(s.four ? { U: [['U.h', -17], ['U.r', -6], ['U.n', 5], ['U.g', 16]] } : {}),
+    ...(s.lesson === 'loop' ? { X: [['X.h', -20], ['X.r', -10], ['X.b', 0], ['X.w', 10], ['X.g', 20]] } : {}),
+    ...(s.lesson === '4' ? { U: [['U.h', -17], ['U.r', -6], ['U.n', 5], ['U.g', 16]] } : {}),
     L: [['L.h', -9], ['L.n', 0], ['L.g', 9]],
   };
   const path = {
     F: (o) => `M160 ${400 + o}H229`,
     U: (o) => `M754 ${462 + o}H${790 + o}V${130 + o}H834`,
-    R: (o) => s.four ? `M281 ${400 + o}H${310 - o}V${462 + o}H702` : `M281 ${400 + o}H305L706 ${145 + o}H834`,
+    X: (o) => `M281 ${436 + o}H${322 - o}V${464 + o}H702`,
+    R: (o) => s.lesson === 'loop' ? `M281 ${384 + o}H305L706 ${145 + o}H834` : s.four ? `M281 ${400 + o}H${310 - o}V${462 + o}H702` : `M281 ${400 + o}H305L706 ${145 + o}H834`,
     L: (o) => `M886 ${130 + o}H${945 - o}V${42 - o}H560`,
   };
-  const type = (c) => (c === 'R' || c === 'U' ? '14-3' : '14-2');
-  const tagAt = { F: [194, 400], R: s.four ? [450, 462] : [505, 272], U: [790, 250], L: [730, 42] };
+  const type = typeOf;
+  const tagAt = { F: [194, 400], X: [450, 464], R: s.lesson === '4' ? [450, 462] : [505, 268], U: [790, 250], L: [730, 42] };
   const tags = Object.keys(run).map((c) => {
     const [x, y] = tagAt[c];
     return `<rect x="${x - 25}" y="${y - 13}" width="50" height="26" rx="4" fill="#17181c" stroke="${SHEATH[type(c)]}" stroke-width="2"/>${text(x, y + 6, type(c), 18, SHEATH[type(c)])}`;
@@ -109,13 +112,12 @@ function wallRun(s, ui) {
 
   if (!ui.xray) {
     return Object.keys(run).map((c) => `<path d="${path[c](0)}" fill="none" stroke="#17181c" stroke-opacity=".55" stroke-width="11" stroke-dasharray="16 9"/><path d="${path[c](0)}" fill="none" stroke="${SHEATH[type(c)]}" stroke-width="6" stroke-dasharray="16 9"/>`).join('') + tags
-      + legend(`<path d="M194 610H235" stroke="#fff" stroke-width="6" stroke-dasharray="16 9"/>${text(248, 616, 'Cable in the wall.  14-2 = black, white, bare.  14-3 = the same plus red.', 18, '#fff', 'start')}`);
+      + legend(`<path d="M194 610H235" stroke="#fff" stroke-width="6" stroke-dasharray="16 9"/>${text(248, 616, s.lesson === 'loop' ? 'In the wall:  14-2 = black, white, bare.  14-3 adds red.  14-4 adds red and blue.' : 'Cable in the wall.  14-2 = black, white, bare.  14-3 = the same plus red.', 18, '#fff', 'start')}`);
   }
-  return Object.entries(run).map(([c, list]) => list.map(([w, o]) => {
-    const live = Engine.isHot(s, `${w}@0`);
-    const d = path[c](o);
-    return `${live ? `<path d="${d}" fill="none" stroke="#ffd21f" stroke-width="11" stroke-linejoin="round"/>` : `<path d="${d}" fill="none" stroke="#777b83" stroke-width="7"/>`}<path d="${d}" fill="none" stroke="${INK[Engine.WIRES[w].color]}" stroke-width="4"/>`;
-  }).join('')).join('') + tags
+  // Glows first, so one wire's glow never covers its neighbor.
+  const wires = Object.entries(run).flatMap(([c, list]) => list.map(([w, o]) => ({ d: path[c](o), color: INK[Engine.WIRES[w].color], live: Engine.isHot(s, `${w}@0`) })));
+  return wires.filter((w) => w.live).map((w) => `<path d="${w.d}" fill="none" stroke="#ffd21f" stroke-width="12" stroke-linejoin="round"/>`).join('')
+    + wires.map((w) => `${w.live ? '' : `<path d="${w.d}" fill="none" stroke="#777b83" stroke-width="6"/>`}<path d="${w.d}" fill="none" stroke="${w.color}" stroke-width="4"/>`).join('') + tags
     + legend(`<path d="M194 610H235" stroke="#ffd21f" stroke-width="11"/><path d="M194 610H235" stroke="#17181a" stroke-width="4"/>${text(248, 616, 'Yellow glow = this wire is live right now', 18, '#fff', 'start')}`);
 }
 
@@ -143,25 +145,37 @@ function panel(s, ui) {
 // ---------- a switch box, close up ----------
 const MID = [330, 330];
 const NUT_POS = { NN: [120, 330], GN: [540, 330] };
+// The one-cable lesson needs two more splices in the bottom box.
+const NUT_POS_LOOP = { S1: [112, 235], S2: [548, 235], NN: [112, 400], GN: [548, 400] };
+const isNut = (kind) => kind in NUT_POS_LOOP;
+const crowded = (s, box) => s.lesson === 'loop' && box === 'B';
+const nutPos = (s, box, kind) => (crowded(s, box) ? NUT_POS_LOOP : NUT_POS)[kind];
 const NUT_LAND = [[-30, 50], [30, 50], [0, 64], [-30, 84], [30, 84], [0, 98], [-58, 66], [58, 66]];
 // Where each loose end hangs, by cable position and color.
 const REST = {
   top: { black: [140, 150], red: [230, 128], white: [430, 128], bare: [525, 150] },
-  bottom: { black: [140, 520], red: [230, 545], white: [430, 545], bare: [530, 535] },
+  bottom: { black: [140, 520], red: [230, 545], white: [430, 545], bare: [530, 535], blue: [280, 530] },
+  feed: { black: [90, 525], white: [155, 550], bare: [220, 530] },
+  loop: { black: [290, 535], red: [350, 550], blue: [410, 530], white: [475, 550], bare: [560, 540] },
 };
+// Where each cable comes through the box wall.
+const cableX = (s, box, cable) => (crowded(s, box) ? { F: 190, X: 430 }[cable] : null) ?? 330;
+const restKey = (s, box, cable) => (crowded(s, box) ? { F: 'feed', X: 'loop' }[cable] : null) ?? cableSide(s, box, cable);
 const cableSide = (s, box, cable) => ({
-  B: { F: 'bottom', R: 'top' },
-  M: { R: 'bottom', U: 'top' },
-  T: { [s.four ? 'U' : 'R']: 'bottom', L: 'top' },
+  B: { F: 'bottom', X: 'bottom', R: 'top' },
+  M: { X: 'bottom', R: 'bottom', U: 'top' },
+  T: { [s.lesson === '4' ? 'U' : 'R']: 'bottom', L: 'top' },
 }[box][cable]);
 const cableLabel = (s, box, cable) => {
+  if (cable === 'X') return box === 'B' ? '14-4 to the chair box' : '14-4 cable, from the bottom box';
+  if (crowded(s, box) && cable === 'F') return '14-2 from the panel';
   if (cable === 'F') return '14-2 cable from the panel';
   if (cable === 'L') return '14-2 cable to the light';
-  return `14-3 cable, ${{ B: s.four ? 'to the chair box' : 'to the top box', M: cable === 'R' ? 'from the bottom box' : 'to the top box', T: s.four ? 'from the chair box' : 'from the bottom box' }[box]}`;
+  return `14-3 cable, ${{ B: s.lesson === '4' ? 'to the chair box' : 'to the top box', M: cable === 'R' ? 'from the bottom box' : 'to the top box', T: s.lesson === '4' ? 'from the chair box' : 'from the bottom box' }[box]}`;
 };
 
-function termPos(box, kind) {
-  if (NUT_POS[kind]) return NUT_POS[kind];
+function termPos(s, box, kind) {
+  if (isNut(kind)) return nutPos(s, box, kind);
   const [x, y] = SWITCH[box][kind];
   return [MID[0] + x, MID[1] + y];
 }
@@ -171,13 +185,13 @@ function endPos(s, ui, box, end) {
   const term = s.at[end];
   if (term) {
     const kind = term.slice(2);
-    const [x, y] = termPos(box, kind);
-    if (!NUT_POS[kind]) return [x, y];
+    const [x, y] = termPos(s, box, kind);
+    if (!isNut(kind)) return [x, y];
     const n = s.ends[box].filter((e) => s.at[e] === term).indexOf(end);
     return [x + NUT_LAND[n][0], y + NUT_LAND[n][1]];
   }
   const w = Engine.WIRES[Engine.wireOf(end)];
-  return w.cable === 'P' ? [575, 455] : REST[cableSide(s, box, w.cable)][w.color];
+  return w.cable === 'P' ? (crowded(s, box) ? [585, 490] : [575, 455]) : REST[restKey(s, box, w.cable)][w.color];
 }
 
 function boxView(box) {
@@ -189,44 +203,47 @@ function boxView(box) {
       const kind = s.at[end]?.slice(2);
       const top = cableSide(s, box, w.cable) === 'top';
       let d;
-      if (w.cable === 'P') d = `M540 372C540 ${Math.max(y, 400)} ${(x + 540) / 2} ${y + 30} ${x} ${y}`;
+      if (w.cable === 'P') {
+        const [gx, gy] = nutPos(s, box, 'GN');
+        d = `M${gx} ${gy + 42}C${gx} ${Math.max(y, gy + 70)} ${(x + gx) / 2} ${y + 30} ${x} ${y}`;
+      }
       else {
-        const ex = MID[0] + { black: -15, red: -5, white: 5, bare: 15 }[w.color], ey = top ? 74 : 586;
-        const c2 = !kind ? [x, y + (top ? -40 : 40)] : NUT_POS[kind] ? [x + (x < 330 ? -30 : 30), y + 70] : [x + (x < 330 ? -80 : 80), y];
+        const ex = cableX(s, box, w.cable) + { black: -15, red: -7, blue: 0, white: 7, bare: 15 }[w.color], ey = top ? 74 : 586;
+        const c2 = !kind ? [x, y + (top ? -40 : 40)] : isNut(kind) ? [x + (x < 330 ? -30 : 30), y + 70] : [x + (x < 330 ? -80 : 80), y];
         d = `M${ex} ${ey}C${ex + (x - ex) * 0.5} ${top ? ey + 45 : ey - 45} ${c2[0]} ${c2[1]} ${x} ${y}`;
       }
-      lines += `<path d="${d}" fill="none" stroke="#0b1a28" stroke-opacity=".6" stroke-width="13"/><path d="${d}" fill="none" stroke="${INK[w.color]}" stroke-width="8"/>`;
+      lines += `<path d="${d}" fill="none" stroke="${w.color === 'blue' ? '#e4ecff' : '#0b1a28'}" stroke-opacity=".6" stroke-width="13"/><path d="${d}" fill="none" stroke="${INK[w.color]}" stroke-width="8"/>`;
       const held = s.held === end;
       const wrong = ui.wrong.includes(end);
-      tips += `<circle cx="${x}" cy="${y}" r="13" fill="${INK[w.color]}" stroke="${held ? '#ffd21f' : w.color === 'black' ? '#cfd6de' : '#0b1a28'}" stroke-width="${held ? 5 : 2}"/><circle cx="${x}" cy="${y}" r="5.5" fill="#d08a45" stroke="#0b1a28"/>
+      tips += `<circle cx="${x}" cy="${y}" r="13" fill="${INK[w.color]}" stroke="${held ? '#ffd21f' : w.taped ? '#17181a' : w.color === 'black' || w.color === 'blue' ? '#cfd6de' : '#0b1a28'}" stroke-width="${held || w.taped ? 5 : 2}"/><circle cx="${x}" cy="${y}" r="5.5" fill="#d08a45" stroke="#0b1a28"/>
         ${wrong ? `<circle cx="${x}" cy="${y}" r="23" fill="none" stroke="#ff8066" stroke-width="5" stroke-dasharray="7 5"/>` : ''}
         ${ui.pulseEnd === end || held ? `<circle class="pulse" cx="${x}" cy="${y}" r="22"/>` : ''}
-        ${hot('circle', `data-end="${end}"`, end, `${w.color} wire, ${w.cable === 'P' ? 'ground pigtail' : cableLabel(s, box, w.cable)}${kind ? ', connected' : ', loose'}`, `cx="${x}" cy="${y}" r="26"`)}`;
+        ${hot('circle', `data-end="${end}"`, end, `${Engine.colorOf(end)} wire, ${w.cable === 'P' ? 'ground pigtail' : cableLabel(s, box, w.cable)}${kind ? ', connected' : ', loose'}`, `cx="${x}" cy="${y}" r="26"`)}`;
     }
     const nut = (k) => {
-      const [x, y] = NUT_POS[k];
-      const fill = k === 'GN' ? '#3f9e5b' : '#e6e2d4', ridge = k === 'GN' ? '#266b3a' : '#a5a193';
+      const [x, y] = nutPos(s, box, k);
+      const [fill, ridge, name, aria] = { GN: ['#3f9e5b', '#266b3a', 'Ground nut', 'Ground wire nut'], NN: ['#e6e2d4', '#a5a193', 'Wire nut', 'Wire nut for neutrals'] }[k] || ['#e8842a', '#9c5212', 'Traveler nut', 'Orange wire nut for a traveler'];
       return `<path d="M${x - 26} ${y + 38}L${x - 15} ${y - 28}Q${x} ${y - 40} ${x + 15} ${y - 28}L${x + 26} ${y + 38}Z" fill="${fill}" stroke="${ridge}" stroke-width="2"/><path d="M${x - 8} ${y - 25}L${x - 13} ${y + 33}M${x + 8} ${y - 25}L${x + 13} ${y + 33}" stroke="${ridge}" stroke-width="3"/>
-        ${text(x, y - 50, k === 'GN' ? 'Ground nut' : 'Wire nut', 18, '#fff')}
-        ${hot('rect', `data-term="${box}.${k}"`, k, k === 'GN' ? 'Ground wire nut' : 'Empty wire nut for neutrals', `x="${x - 42}" y="${y - 45}" width="84" height="90"`)}`;
+        ${text(x, y - 50, name, 18, '#fff')}
+        ${hot('rect', `data-term="${box}.${k}"`, k, aria, `x="${x - 42}" y="${y - 45}" width="84" height="90"`)}`;
     };
     const screwHits = s.placed[box] ? Object.keys(SWITCH[box]).map((k) => {
-      const [x, y] = termPos(box, k);
+      const [x, y] = termPos(s, box, k);
       return hot('circle', `data-term="${box}.${k}"`, k, SCREW_NAME[k], `cx="${x}" cy="${y}" r="28"`);
     }).join('') : '';
-    const cable = (c, top) => `<rect x="308" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${SHEATH[c === 'R' || c === 'U' ? '14-3' : '14-2']}" stroke="#23252a" stroke-width="2"/>${text(366, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
-    const [topC, botC] = { B: ['R', 'F'], M: ['U', 'R'], T: ['L', s.four ? 'U' : 'R'] }[box];
-    const legend = (box === 'M' ? [['A1', 'One cable'], ['B1', 'Other cable'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
+    const cable = (c, top) => `<rect x="${cableX(s, box, c) - 22}" y="${top ? 0 : 585}" width="44" height="${top ? 76 : 55}" fill="${SHEATH[typeOf(c)]}" stroke="#23252a" stroke-width="2"/>${text(cableX(s, box, c) + 36, top ? 32 : 630, cableLabel(s, box, c), 19, '#fff', 'start')}`;
+    const [topC, botC] = { B: ['R', 'F'], M: ['U', 'R'], T: ['L', s.lesson === '4' ? 'U' : 'R'] }[box];
+    const legend = (box === 'M' ? [['A1', 'One pair'], ['B1', 'Other pair'], ['GRN', 'Ground']] : [['COM', 'Common'], ['T1', 'Traveler'], ['GRN', 'Ground']]).map(([k, name], i) => `<circle cx="690" cy="${220 + i * 85}" r="15" fill="${SCREW_INK[k]}" stroke="#e9ebee" stroke-width="2"/>${text(690, 257 + i * 85, name, 18)}`).join('');
     const side = s.placed[box] ? `${text(690, 180, 'SCREWS', 18, '#a9adb5')}${legend}`
       : `<g transform="translate(690 330) scale(.62)">${switchArt(box)}</g>${text(690, 178, 'Drag me into', 17, '#fff')}${text(690, 198, 'the box', 17, '#fff')}${hot('rect', 'data-sw="1"', 'sw', `Pick up the ${box === 'M' ? 4 : 3}-way switch`, 'x="630" y="160" width="125" height="300"')}${ui.target === 'tray' ? '<rect class="pulse" x="628" y="158" width="126" height="302" rx="8"/>' : ''}`;
-    const targets = ui.pulseTerms.map((k) => { const [x, y] = termPos(box, k); return NUT_POS[k] ? `<rect class="pulse" x="${x - 34}" y="${y - 45}" width="68" height="90" rx="10"/>` : `<circle class="pulse" cx="${x}" cy="${y}" r="26"/>`; }).join('');
+    const targets = ui.pulseTerms.map((k) => { const [x, y] = termPos(s, box, k); return isNut(k) ? `<rect class="pulse" x="${x - 34}" y="${y - 45}" width="68" height="90" rx="10"/>` : `<circle class="pulse" cx="${x}" cy="${y}" r="26"/>`; }).join('');
     return `<rect width="760" height="640" fill="#3a3b40"/>
       <rect x="40" y="55" width="580" height="550" rx="16" fill="#2f6ca3" stroke="#18395a" stroke-width="12"/><rect x="62" y="77" width="536" height="506" rx="8" fill="#4d86b8"/>
       ${s.placed[box] ? '' : `<rect x="245" y="155" width="170" height="350" rx="10" fill="none" stroke="#dbe9f5" stroke-width="3" stroke-dasharray="10 9"/>${text(330, 335, 'Switch goes here', 19, '#fff')}`}
-      ${cable(topC, true)}${cable(botC, false)}
+      ${s.lesson === 'loop' && box === 'M' ? cable('X', false) : `${cable(topC, true)}${cable(botC, false)}${crowded(s, box) ? cable('X', false) : ''}`}
       <g pointer-events="none">${lines}</g>
       ${s.placed[box] ? `<g transform="translate(${MID})">${switchArt(box, s.pos[box])}</g>${hot('rect', `data-flip="${box}"`, 'flip', `Flip this switch, now ${s.pos[box]}`, 'x="268" y="200" width="124" height="260"')}` : ''}
-      ${nut('NN')}${nut('GN')}${screwHits}${targets}${tips}${side}
+      ${Engine.nutsOf(s, box).map(nut).join('')}${screwHits}${targets}${tips}${side}
       ${ui.drag && s.held === 'SW' ? `<g transform="translate(${ui.drag.x} ${ui.drag.y}) scale(.8)" opacity=".9">${switchArt(box)}</g>` : ''}`;
   };
 }

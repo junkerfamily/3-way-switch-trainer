@@ -108,7 +108,7 @@ test('random wiring: a clean review always works, and a failure is always explai
     for (let k = 0; k < 1 + (i % 4); k++) {
       const box = Math.random() < 0.5 ? 'B' : 'T';
       const end = s.ends[box][Math.floor(Math.random() * 8)];
-      put(s, end, [...E.SCREWS[box], ...E.NUTS][Math.floor(Math.random() * 6)]);
+      put(s, end, [...E.SCREWS[box], ...E.nutsOf(s, box)][Math.floor(Math.random() * 6)]);
     }
     const clean = E.review(s).length === 0;
     assert.equal(clean, !E.nextMove(s, 'B') && !E.nextMove(s, 'T'));
@@ -121,7 +121,7 @@ test('random wiring: a clean review always works, and a failure is always explai
 // ---------- the 4-way lesson ----------
 
 function safe4() {
-  const s = E.newGame(true);
+  const s = E.newGame('4');
   E.flipBreaker(s, 2);
   E.testWire(s, 'F.h@1');
   E.placeSwitch(s, 'M');
@@ -133,7 +133,7 @@ function wireM(s, [rh, rr, uh, ur]) {
 }
 
 test('4-way: the new box is live until the breaker is off', () => {
-  const s = E.newGame(true);
+  const s = E.newGame('4');
   assert(has(E.placeSwitch(s, 'M'), 'zap'));
 });
 
@@ -166,7 +166,7 @@ test('4-way: random wiring, a clean review always works and a failure is always 
     wireM(s, i % 2 ? ['A1', 'A2', 'B1', 'B2'] : ['B1', 'B2', 'A1', 'A2']);
     for (let k = 0; k < i % 5; k++) {
       const box = s.boxes[Math.floor(Math.random() * 3)];
-      const kinds = [...E.SCREWS[box], ...E.NUTS];
+      const kinds = [...E.SCREWS[box], ...E.nutsOf(s, box)];
       put(s, s.ends[box][Math.floor(Math.random() * s.ends[box].length)], kinds[Math.floor(Math.random() * kinds.length)]);
     }
     if (E.review(s).length === 0) assert(E.works(s));
@@ -179,7 +179,7 @@ test('4-way: following the guide from any mess always reaches a clean review', (
   for (let i = 0; i < 2000; i++) {
     const s = safe4();
     for (let k = 0; k < 8; k++) {
-      const kinds = [...E.SCREWS.M, ...E.NUTS];
+      const kinds = [...E.SCREWS.M, ...E.nutsOf(s, 'M')];
       put(s, s.ends.M[Math.floor(Math.random() * 9)], kinds[Math.floor(Math.random() * kinds.length)]);
     }
     let moves = 0;
@@ -194,5 +194,84 @@ test('4-way: following the guide from any mess always reaches a clean review', (
       E.grab(s, squatter); E.drop(s);
     }
     assert(E.works(s));
+  }
+});
+
+// ---------- the one-cable lesson ----------
+
+function safeLoop() {
+  const s = E.newGame('loop');
+  E.flipBreaker(s, 2);
+  E.testWire(s, 'F.h@1');
+  E.placeSwitch(s, 'M');
+  return s;
+}
+// Do what the guide says until it has nothing left to say.
+function follow(s) {
+  for (let moves = 0; ; moves++) {
+    assert(moves < 80, 'the guide goes in circles');
+    const box = s.boxes.find((b) => E.nextMove(s, b));
+    if (!box) return;
+    const m = E.nextMove(s, box);
+    const kinds = { TRV: ['T1', 'T2'] }[m.want] || [m.want];
+    const holder = (k) => (E.SCREWS[box].includes(k) ? Object.keys(s.at).find((e) => s.at[e] === `${box}.${k}` && e !== m.end) : null);
+    const free = kinds.find((k) => !holder(k));
+    if (free) { put(s, m.end, free); continue; }
+    const squatter = kinds.map(holder).find((e) => !E.plan(s, box).some(([x, want]) => x === e && want === m.want));
+    assert(squatter);
+    E.grab(s, squatter); E.drop(s);
+  }
+}
+
+test('one cable: the light works before you start, and still works from all three places after', () => {
+  const s = E.newGame('loop');
+  const start = E.lit(s);
+  E.flipSwitch(s, 'B');
+  assert.notEqual(E.lit(s), start);
+  E.flipBreaker(s, 2); E.testWire(s, 'F.h@1'); E.placeSwitch(s, 'M');
+  follow(s);
+  assert(E.works(s));
+  assert.equal(s.at['R.h@1'][0], 'T'); // the run upstairs was never touched
+  E.flipBreaker(s, 2);
+  for (const b of ['B', 'M', 'B', 'T', 'B', 'M', 'B']) {
+    const before = E.lit(s);
+    E.flipSwitch(s, b);
+    assert.notEqual(E.lit(s), before);
+  }
+  assert(E.allTested(s));
+});
+
+test('one cable: other colors for the out pair are fine, but the taped white must go out', () => {
+  const wire = (out, back) => {
+    const s = safeLoop();
+    for (const e of ['R.h@0', 'R.r@0']) { E.grab(s, e); E.drop(s); }
+    for (const [e, k] of [['R.h@0', 'S2'], ['R.r@0', 'S1'], ['X.g@0', 'GN'], [`${out[0]}@0`, 'T2'], [`${out[1]}@0`, 'T1'], [`${back[0]}@0`, 'S1'], [`${back[1]}@0`, 'S2'],
+      ['X.g@1', 'GN'], ['P.M@1', 'GRN'], [`${out[0]}@1`, 'B1'], [`${out[1]}@1`, 'B2'], [`${back[0]}@1`, 'A2'], [`${back[1]}@1`, 'A1']]) put(s, e, k);
+    return s;
+  };
+  for (const [o, b] of [[['X.b', 'X.w'], ['X.h', 'X.r']], [['X.w', 'X.r'], ['X.h', 'X.b']]]) {
+    const s = wire(o, b);
+    assert(E.works(s));
+    assert.deepEqual(E.review(s), []);
+  }
+  const s = wire(['X.h', 'X.r'], ['X.w', 'X.b']);
+  assert(E.works(s));
+  assert(E.review(s).some((r) => r.text.includes('taped white')));
+});
+
+test('one cable: from any mess, failures are explained and the guide always gets there', () => {
+  for (let i = 0; i < 1500; i++) {
+    const s = safeLoop();
+    if (i % 2) follow(s);
+    for (let k = 0; k < 1 + (i % 8); k++) {
+      const box = s.boxes[Math.floor(Math.random() * 3)];
+      const kinds = [...E.SCREWS[box], ...E.nutsOf(s, box)];
+      put(s, s.ends[box][Math.floor(Math.random() * s.ends[box].length)], kinds[Math.floor(Math.random() * kinds.length)]);
+    }
+    if (!E.review(s).length) assert(E.works(s));
+    if (!E.works(s)) assert(E.review(s).length > 0);
+    follow(s);
+    assert(E.works(s));
+    assert.deepEqual(E.review(s), []);
   }
 });
