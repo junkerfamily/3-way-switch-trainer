@@ -203,6 +203,7 @@ function render() {
   $('xray').hidden = view !== 'stairs' || !s.boxes.every((b) => E.attached(s, b));
   $('xray').classList.toggle('on', xray);
   $('xray').setAttribute('aria-pressed', xray);
+  $('plan').hidden = s.lesson !== 'loop';
   $('demo').textContent = demo ? 'Back to wiring' : 'Just-Do-It';
   $('demo').classList.toggle('on', !!demo);
   $('guide').textContent = `Guide: ${guide ? 'on' : 'off'}`;
@@ -345,6 +346,28 @@ document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => go(b.
 document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => { E.drop(s); tool = b.dataset.tool; render(); }; });
 $('xray').onclick = () => { xray = !xray; render(); };
 $('demo').onclick = toggleDemo;
+
+// The schematic flips its own finished copy of the job, never the player's.
+let sketch = null;
+const planSvg = $('schematic').querySelector('svg');
+function drawPlan() {
+  const focus = document.activeElement?.dataset?.key;
+  planSvg.innerHTML = schematic(sketch);
+  planSvg.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
+}
+function flipPlan(ev) {
+  const box = ev.target.dataset?.flip;
+  if (!box) return;
+  ev.preventDefault();
+  E.flipSwitch(sketch, box);
+  sfx.click();
+  drawPlan();
+}
+$('plan').onclick = () => { sketch ??= E.solved('loop'); drawPlan(); $('schematic').showModal(); };
+$('planClose').onclick = () => $('schematic').close();
+$('schematic').onclick = (ev) => { if (ev.target === $('schematic')) $('schematic').close(); };
+planSvg.onclick = flipPlan;
+planSvg.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') flipPlan(ev); };
 $('guide').onclick = () => { guide = !guide; render(); };
 $('check').onclick = () => { showReview = !showReview; render(); };
 $('mute').onclick = () => { setMuted(!muted); $('mute').textContent = `Sound: ${muted ? 'off' : 'on'}`; $('mute').setAttribute('aria-pressed', muted); };
