@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3-Way Switch Trainer</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header>
@@ -41,15 +41,15 @@
 </main>
 <dialog id="done"></dialog>
 <dialog id="schematic" aria-labelledby="schematicTitle">
-  <div class="top"><h2 id="schematicTitle">4-way on one cable</h2><button id="planClose">Close</button></div>
+  <div class="top"><h2 id="schematicTitle"></h2><button id="planClose">Close</button></div>
   <p>Tap a switch to flip it and watch the power move. This won't change your own wiring.</p>
   <svg viewBox="0 0 600 700" role="group" aria-label="Schematic of the finished wiring"></svg>
-  <p class="small">Bare grounds are left out to keep it readable: in each box they all join together, with one to the switch's green screw. The white in the 14-4 has black tape because it's a traveler, not a neutral.</p>
+  <p class="small">Bare grounds are left out to keep it readable: in each box they all join together, with one to the switch's green screw.<span id="schematicNote"></span></p>
 </dialog>
-<script src="engine.js?v=7"></script>
-<script src="audio.js?v=7"></script>
-<script src="views.js?v=7"></script>
-<script src="schematic.js?v=7"></script>
-<script src="main.js?v=7"></script>
+<script src="engine.js?v=8"></script>
+<script src="audio.js?v=8"></script>
+<script src="views.js?v=8"></script>
+<script src="schematic.js?v=8"></script>
+<script src="main.js?v=8"></script>
 </body>
 </html>

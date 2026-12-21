@@ -203,7 +203,6 @@ function render() {
   $('xray').hidden = view !== 'stairs' || !s.boxes.every((b) => E.attached(s, b));
   $('xray').classList.toggle('on', xray);
   $('xray').setAttribute('aria-pressed', xray);
-  $('plan').hidden = s.lesson !== 'loop';
   $('demo').textContent = demo ? 'Back to wiring' : 'Just-Do-It';
   $('demo').classList.toggle('on', !!demo);
   $('guide').textContent = `Guide: ${guide ? 'on' : 'off'}`;
@@ -363,7 +362,13 @@ function flipPlan(ev) {
   sfx.click();
   drawPlan();
 }
-$('plan').onclick = () => { sketch ??= E.solved('loop'); drawPlan(); $('schematic').showModal(); };
+$('plan').onclick = () => {
+  if (sketch?.lesson !== s.lesson) sketch = E.solved(s.lesson);
+  $('schematicTitle').textContent = PLAN_NAME[s.lesson];
+  $('schematicNote').textContent = PLAN_NOTE[s.lesson];
+  drawPlan();
+  $('schematic').showModal();
+};
 $('planClose').onclick = () => $('schematic').close();
 $('schematic').onclick = (ev) => { if (ev.target === $('schematic')) $('schematic').close(); };
 planSvg.onclick = flipPlan;
