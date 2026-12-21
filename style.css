@@ -61,8 +61,9 @@ dialog button { margin: 0 8px 8px 0; }
 #schematic .top button { margin: 0; }
 #schematic p { margin: 6px 0; }
 #schematic svg { display: block; width: 100%; max-height: max(420px, calc(96dvh - 190px)); font-family: "Arial Narrow", system-ui, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-#schematic .hit { fill: rgba(47, 127, 196, .13); }
-#schematic .hit:hover { fill: rgba(47, 127, 196, .25); }
+#schematic .tap { fill: rgba(47, 127, 196, .13); cursor: pointer; }
+#schematic .tap:hover { fill: rgba(47, 127, 196, .25); }
+#schematic .hit:hover { fill: rgba(255, 255, 255, .2); }
 #schematic svg text { pointer-events: none; }
 body.zapped { animation: zapped .5s; }
 body.spark #frame { animation: spark .35s; }

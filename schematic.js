@@ -22,7 +22,8 @@ function schematic(st) {
   const top = { T1: [130, 195], T2: [200, 195], COM: [165, 140] };
   const feed = { 'F.h@0': 'M85 650V535H110' };
   // at: the screws. wires: one end of each wire, and its path. nuts and marks sit on top of
-  // the wires. tap: the area that flips each switch.
+  // the wires. tap: the switch itself, which flips
+  // when clicked. flip: where its Flip button goes.
   const L = {
     3: {
       at: { B: { COM: [165, 490], T1: [130, 430], T2: [200, 430] }, T: top },
@@ -33,6 +34,7 @@ function schematic(st) {
         + bold(310, 357, 'BOTTOM BOX', 'end') + label(180, 502, 'common') + label(214, 436, 'travelers') + label(134, 472, '3-way', 16, 'end')
         + label(345, 420, 'One traveler is live at a time.') + label(345, 446, 'The light is on when both') + label(345, 470, 'switches pick the live one.'),
       tap: { B: [92, 414, 128, 92] },
+      flip: { B: [236, 449] },
     },
     4: {
       at: { B: side, M: chairSw, T: top },
@@ -41,11 +43,12 @@ function schematic(st) {
         'R.h@0': 'M195 515H490V490', 'R.r@0': 'M195 555H555V490',
         'U.h@0': 'M490 430V290H130V195', 'U.r@0': 'M555 430V270H200V195',
       },
-      under: box(35, 335, 285, 250) + box(425, 335, 160, 265) + cable('14-3', 333, 435, 80, 136) + cable('14-3', 240, 234, 170, 88),
+      under: box(35, 335, 285, 250) + box(425, 335, 160, 295) + cable('14-3', 333, 435, 80, 136) + cable('14-3', 240, 234, 170, 88),
       over: neutral(60, 460) + neutral(445, 460)
-        + bold(178, 390, 'BOTTOM BOX') + bold(505, 588, 'CHAIR BOX') + bold(373, 494, '14-3', 'middle', 20) + bold(325, 254, '14-3')
+        + bold(178, 390, 'BOTTOM BOX') + bold(505, 620, 'CHAIR BOX') + bold(373, 494, '14-3', 'middle', 20) + bold(325, 254, '14-3')
         + label(100, 568, 'common') + label(150, 508, '3-way', 16, 'middle') + label(523, 541, '4-way', 16, 'middle'),
       tap: { B: [82, 492, 134, 86], M: [468, 412, 110, 98] },
+      flip: { B: [236, 469], M: [487, 566] },
     },
     loop: {
       at: { B: side, M: chairSw, T: top },
@@ -54,13 +57,14 @@ function schematic(st) {
         'X.h@0': 'M195 515H490V490', 'X.w@0': 'M195 555H555V490', 'X.r@0': 'M490 430V405H130', 'X.b@0': 'M555 430V375H200',
         'R.h@0': 'M130 405V195', 'R.r@0': 'M200 375V195',
       },
-      under: box(35, 335, 285, 250) + box(425, 335, 160, 250) + cable('14-3', 45, 238, 170, 84) + cable('14-4', 333, 358, 80, 214),
+      under: box(35, 335, 285, 250) + box(425, 335, 160, 272) + cable('14-3', 45, 238, 170, 84) + cable('14-4', 333, 358, 80, 214),
       over: '<path d="M222 555h16M532 555h16" stroke="#17181a" stroke-width="7"/>' + nut(130, 405) + nut(200, 375) + neutral(60, 460)
         + label(226, 274, '14-3 up the stairs') + label(226, 296, 'Already there. Not cut.')
         + bold(212, 445, 'BOTTOM BOX') + bold(435, 361, 'CHAIR BOX', 'start') + label(216, 398, 'wire nuts', 16)
         + label(373, 440, '← back', 18, 'middle') + bold(373, 466, '14-4', 'middle', 20) + label(373, 492, 'out →', 18, 'middle')
         + label(100, 568, 'common') + label(150, 508, '3-way', 16, 'middle') + label(523, 541, '4-way', 16, 'middle'),
       tap: { B: [82, 492, 134, 86], M: [468, 412, 110, 98] },
+      flip: { B: [236, 469], M: [487, 566] },
     },
   }[st.lesson];
 
@@ -75,7 +79,11 @@ function schematic(st) {
   const screws = Object.values(L.at).flatMap((sw) => Object.entries(sw))
     .map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="7" fill="${k === 'COM' || k[0] === 'A' ? dark : brass}" stroke="${ink}" stroke-width="2"/>`).join('');
   const taps = Object.entries({ ...L.tap, T: [92, 122, 128, 92] })
-    .map(([b, [x, y, w, h]]) => hot('rect', `data-flip="${b}"`, `flip-${b}`, `${Engine.BOX_NAME[b]} switch, ${st.pos[b]}. Flip it`, `x="${x}" y="${y}" width="${w}" height="${h}" rx="8"`)).join('');
+    .map(([b, [x, y, w, h]]) => `<rect class="tap" data-flip="${b}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`).join('')
+    + Object.entries({ ...L.flip, T: [244, 126] }).map(([b, [x, y]]) => {
+      const pill = `x="${x}" y="${y}" width="70" height="32" rx="16"`;
+      return `<rect ${pill} fill="#1f5f99" stroke="${ink}" stroke-width="2"/>${text(x + 35, y + 22, 'Flip', 18, '#fff')}${hot('rect', `data-flip="${b}"`, `flip-${b}`, `Flip the ${Engine.BOX_NAME[b]} switch, now ${st.pos[b]}`, pill)}`;
+    }).join('');
   const on = Engine.lit(st);
   return `<rect width="600" height="700" rx="6" fill="#c3d3e3"/>
     ${box(35, 45, 285, 180)}${L.under}${cable('14-2', 345, 60, 80, 66)}${cable('14-2', 45, 596, 55, 44)}
