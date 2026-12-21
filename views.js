@@ -7,6 +7,9 @@ const VIEWBOX = { stairs: '0 0 1000 640', panel: '100 0 640 640', B: '0 0 760 64
 const text = (x, y, str, size = 16, fill = '#d9dce1', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${fill}">${str}</text>`;
 const hot = (shape, attrs, key, aria, geo) => `<${shape} class="hit" tabindex="0" role="button" data-key="${key}" aria-label="${aria}" ${attrs} ${geo}/>`;
 
+// Black tape on a white wire that carries a traveler. bands is a dash pattern, in percent of the wire.
+const tape = (d, width, bands) => `<path d="${d}" pathLength="100" fill="none" stroke="${INK.black}" stroke-width="${width}" stroke-dasharray="${bands}"/>`;
+
 // A switch drawn around 0,0. layout says where each screw sits: brands differ.
 const SWITCH = {
   B: { T1: [-85, -80], T2: [85, -80], COM: [-85, 50], GRN: [85, 110] },
@@ -131,9 +134,9 @@ function wallRun(s, ui) {
       + legend(`<path d="M194 610H235" stroke="#fff" stroke-width="6" stroke-dasharray="16 9"/>${text(248, 616, s.loop ? 'In the wall:  14-2 = black, white, bare.  14-3 adds red.  14-4 adds red and blue.' : 'Cable in the wall.  14-2 = black, white, bare.  14-3 = the same plus red.', 18, '#fff', 'start')}`);
   }
   // Glows first, so one wire's glow never covers its neighbor.
-  const wires = Object.entries(run).flatMap(([c, list]) => list.map(([w, o]) => ({ d: path[c](o), color: INK[Engine.WIRES[w].color], live: Engine.isHot(s, `${w}@0`) })));
+  const wires = Object.entries(run).flatMap(([c, list]) => list.map(([w, o]) => ({ d: path[c](o), color: INK[Engine.WIRES[w].color], taped: Engine.WIRES[w].taped, live: Engine.isHot(s, `${w}@0`) })));
   return wires.filter((w) => w.live).map((w) => `<path d="${w.d}" fill="none" stroke="#ffd21f" stroke-width="12" stroke-linejoin="round"/>`).join('')
-    + wires.map((w) => `${w.live ? '' : `<path d="${w.d}" fill="none" stroke="#777b83" stroke-width="6"/>`}<path d="${w.d}" fill="none" stroke="${w.color}" stroke-width="4"/>`).join('') + tags
+    + wires.map((w) => `${w.live ? '' : `<path d="${w.d}" fill="none" stroke="#777b83" stroke-width="6"/>`}<path d="${w.d}" fill="none" stroke="${w.color}" stroke-width="4"/>${w.taped ? tape(w.d, 5, '0 3 4 86 4 100') : ''}`).join('') + tags
     + legend(`<path d="M194 610H235" stroke="#ffd21f" stroke-width="11"/><path d="M194 610H235" stroke="#17181a" stroke-width="4"/>${text(248, 616, 'Yellow glow = this wire is live right now', 18, '#fff', 'start')}`);
 }
 
@@ -232,7 +235,7 @@ function boxView(box) {
         const c2 = !kind ? [x, y + (top ? -40 : 40)] : isNut(kind) ? [x + (x < 330 ? -30 : 30), y + 70] : [x + (x < 330 ? -80 : 80), y];
         d = `M${ex} ${ey}C${ex + (x - ex) * 0.5} ${top ? ey + 45 : ey - 45} ${c2[0]} ${c2[1]} ${x} ${y}`;
       }
-      lines += `<path d="${d}" fill="none" stroke="${w.color === 'blue' ? '#e4ecff' : '#0b1a28'}" stroke-opacity=".6" stroke-width="13"/><path d="${d}" fill="none" stroke="${INK[w.color]}" stroke-width="8"/>`;
+      lines += `<path d="${d}" fill="none" stroke="${w.color === 'blue' ? '#e4ecff' : '#0b1a28'}" stroke-opacity=".6" stroke-width="13"/><path d="${d}" fill="none" stroke="${INK[w.color]}" stroke-width="8"/>${w.taped ? tape(d, 10, '0 24 11 31 11 100') : ''}`;
       const held = s.held === end;
       const wrong = ui.wrong.includes(end);
       tips += `<circle cx="${x}" cy="${y}" r="13" fill="${INK[w.color]}" stroke="${held ? '#ffd21f' : w.taped ? '#17181a' : w.color === 'black' || w.color === 'blue' ? '#cfd6de' : '#0b1a28'}" stroke-width="${held || w.taped ? 5 : 2}"/><circle cx="${x}" cy="${y}" r="5.5" fill="#d08a45" stroke="#0b1a28"/>
