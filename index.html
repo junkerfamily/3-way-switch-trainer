@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3-Way Switch Trainer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>3-WAY SWITCH TRAINER</h1>
+  <button id="guide" aria-pressed="true">Guide: on</button>
+  <button id="mute" aria-pressed="false">Sound: on</button>
+</header>
+<main>
+  <section id="stage">
+    <nav aria-label="Places">
+      <button data-view="stairs">Stairs</button>
+      <button data-view="panel">Power panel</button>
+      <button data-view="B">Bottom box</button>
+      <button data-view="T">Top box</button>
+    </nav>
+    <div id="frame"><svg id="scene" role="group" aria-label="Training scene"></svg><div id="say" role="status" hidden></div></div>
+    <div id="tools">
+      <button data-tool="hand">Hands</button>
+      <button data-tool="tester">Voltage tester</button>
+      <button id="xray" aria-pressed="false">See the wires in the wall</button>
+    </div>
+  </section>
+  <aside>
+    <ol id="steps"></ol>
+    <div id="coach" aria-live="polite"></div>
+    <div id="results" hidden></div>
+    <button id="check">Check my wiring</button>
+    <ul id="review" hidden></ul>
+    <p class="small">For practice only. A real box may be wired differently, for example with the power arriving at the light. Test every wire, follow your local code, and call an electrician if what you find doesn't match.</p>
+  </aside>
+</main>
+<dialog id="done"></dialog>
+<script src="engine.js"></script>
+<script src="audio.js"></script>
+<script src="views.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
